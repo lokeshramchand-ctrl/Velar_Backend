@@ -2,85 +2,48 @@
 
 ![Velar](/assets/banner.png)
 
-**A financial analyst in your pocket.**
-
-Velar turns a Google Pay statement PDF into a clear picture of where your money went: named
-merchants, categories, recurring payments and plain-language signals, all computed from your own
-transactions.
-
-[Documentation](./docs/README.md) · [Low-level design](./docs/24-low-level-design.md) · [Architecture notes](./ARCHITECTURE.md) · [Design system](./DESIGN_SYSTEM.md)
+**Google Pay statements, parsed, checked and explained.**
 
 </div>
 
 ---
 
-## Architecture
+Upload a Google Pay statement PDF. Velar parses every transaction, categorizes it, and **reconciles the result against the Sent/Received totals printed on the statement**, so a missed row shows up instead of silently skewing the numbers. It then derives per-statement analytics, recurring-payment and anomaly signals, and answers "why was this categorized this way?" from retrieved merchant history only.
 
 ```mermaid
 flowchart LR
-    App[Flutter app] -->|API key and JWT| API[FastAPI backend]
-    Admin[Admin dashboard] -->|API key, admin key and JWT| API
+    App[Flutter app] -->|API key + JWT| API[FastAPI]
+    Admin[Admin dashboard - BFF] -->|API key + admin key + JWT| API
     API --> Mongo[(MongoDB)]
-    API -->|enqueue| Redis[(Redis)]
-    Redis --> Workers[Celery workers]
-    Beat[Celery beat] --> Redis
-    Workers --> Mongo
-    Workers --> Milvus[(Milvus)]
-    Workers --> Ollama[[Ollama]]
-    API --> Milvus
-    API --> Ollama
+    API --> Milvus[(Milvus)]
+    API --> Ollama[[Ollama]]
 ```
 
 | Part | Path | Role |
 |---|---|---|
-| Backend | `backend/` | FastAPI: auth, statement upload, analytics, explanations |
-| Workers | `tasks/` | Celery: statement processing and scheduled pipelines |
-| Mobile app | `frontend/` | Flutter client for end users |
-| Admin dashboard | `admin-dashboard/` | Next.js backend-for-frontend for operators |
+| Backend | `backend/` | Auth, statement pipeline, analytics, grounded explanations |
+| Mobile app | `frontend/` | Upload, overview, signals, activity |
+| Admin dashboard | `admin-dashboard/` | Users, statements, jobs (server-only BFF) |
 
-Three rules shape the system:
+## What it does
 
-- **Grounded, never guessed.** The LLM only explains data that was retrieved; with no context it is
-  not called at all.
-- **"Unknown" is an honest answer.** Rules pick categories, and each transaction records how
-  confident that choice was.
-- **One home per responsibility.** Each concern (merchant resolution, trust state, scheduling) lives
-  in exactly one place.
+- **Parse and reconcile.** `POST /statements/upload` answers 202 with a job; the pipeline parses, categorizes, upserts idempotently (re-uploads and overlapping statements don't duplicate), and sets `reconciliation_ok`.
+- **Signals.** Recurring payments and price changes, plus a warning for any payment more than 3 standard deviations from that merchant's norm.
+- **Grounded `/v1/explain`.** Retrieves the merchant's behaviour profile from Milvus + MongoDB. With nothing retrieved it refuses without calling the LLM; prompt-injection text is filtered from the question and the context; the answer is schema-validated; if the LLM fails it answers deterministically from the same numbers.
+- **Auth.** Client API key + short-lived JWT + single-use rotating refresh tokens (replaying a rotated token revokes every session); a separate admin key for operator routes.
 
-## Low-level design
+## Run it
 
-```mermaid
-flowchart TB
-    R[Routers] --> STM[Statement pipeline]
-    R --> ANA[Analytics]
-    R --> RAG[RAG: retrieve, build, generate]
-    STM --> ENG[Rule engine and merchant resolver]
-    STM --> BEH[Behaviour features]
-    STM --> INS[Insights]
-    STM --> REPO[Repositories]
-    ANA --> REPO
-    RAG --> VEC[Embeddings]
-    REPO --> Mongo[(MongoDB)]
-    VEC --> Milvus[(Milvus)]
-    RAG --> Ollama[[Ollama]]
-    INS --> Ollama
+```bash
+cd backend
+cp .env.example .env            # set VELAR_API_KEY and JWT_SECRET_KEY
+docker compose up --build       # MongoDB, Milvus, Ollama and the API on :9850
 ```
 
-Routers stay thin; rules live in engines and services; persistence goes through repositories.
-Statement processing runs on a Celery queue, and the app polls the job until it completes.
+or without Docker: `pip install -r requirements.txt && uvicorn app:app --reload` (needs a MongoDB; Milvus and Ollama are optional). First admin: `python scripts/create_admin.py you@example.com`.
 
-The full set of diagrams is in [`docs/24-low-level-design.md`](./docs/24-low-level-design.md):
+```bash
+ENFORCE_HTTPS=false ADMIN_API_KEY= MONGODB_DB_NAME=velar_test pytest test_api.py -v   # real MongoDB
+```
 
-| Diagram | Shows |
-|---|---|
-| [Backend layers](./docs/24-low-level-design.md#1-backend-layers) | HTTP, domain and persistence layers |
-| [Domain model](./docs/24-low-level-design.md#2-domain-model) | Core classes and relationships |
-| [Data model](./docs/24-low-level-design.md#3-data-model-mongodb) | MongoDB collections |
-| [Statement processing](./docs/24-low-level-design.md#4-statement-processing) | Upload, queue, worker and polling |
-| [Authentication](./docs/24-low-level-design.md#5-authentication-and-sessions) | Sign-up, login and refresh rotation |
-| [Grounded explanations](./docs/24-low-level-design.md#6-grounded-explanations-rag) | The RAG flow and its no-context guard |
-| [State machines](./docs/24-low-level-design.md#7-state-machines) | Merchant trust and job status |
-| [Background jobs](./docs/24-low-level-design.md#8-background-jobs) | The Celery schedule |
-| [Mobile app](./docs/24-low-level-design.md#9-mobile-app), [Admin dashboard](./docs/24-low-level-design.md#10-admin-dashboard), [Deployment](./docs/24-low-level-design.md#11-deployment) | Client and infrastructure structure |
-
-Setup, API reference and operations guides are in [`docs/`](./docs/README.md).
+Design decisions and trade-offs (why jobs run in-process rather than on a task queue, the three auth layers): [ARCHITECTURE.md](./ARCHITECTURE.md). Product scope: [PRD.md](./PRD.md). Mobile UI rules: [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md).

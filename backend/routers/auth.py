@@ -42,7 +42,7 @@ def _hash_refresh_token(raw_token: str) -> str:
 
 
 def _login_failure_key(email: str) -> str:
-    # Hashed so raw addresses never land in Redis keys.
+    # Hashed so raw addresses never land in limiter keys or logs.
     return hashlib.sha256(email.encode()).hexdigest()
 
 

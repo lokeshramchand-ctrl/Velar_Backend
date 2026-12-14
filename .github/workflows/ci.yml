@@ -59,9 +59,6 @@ jobs:
         run: pip install pip-audit
       - name: Audit production dependencies
         run: pip-audit -r backend/requirements.txt
-      - name: Audit training-only dependencies
-        run: pip-audit -r backend/requirements-training.txt
-        continue-on-error: true  # informational: this stack (torch/transformers/etc) is never deployed
 
   # --- Tests ---
   # Runs against a real MongoDB service container, matching how test_api.py's
@@ -80,24 +77,10 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-      # Statement upload now dispatches via Celery (tasks/statement_tasks.py)
-      # instead of in-process BackgroundTasks, so POST /statements/upload
-      # needs a reachable broker to even return 202 - test_api.py's
-      # processed_statement fixture exercises that real dispatch.
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     env:
       MONGODB_URI: "mongodb://localhost:27017/?authSource=admin"
       MONGODB_DB_NAME: "velar_ci"
       MILVUS_URI: "http://localhost:19530"
-      REDIS_URI: "redis://localhost:6379/0"
       EMBED_MODEL: "nomic-embed-text"
       LLM_MODEL: "llama3"
       VELAR_API_KEY: "ci_test_key"
@@ -173,9 +156,8 @@ jobs:
   #   a `vX.Y.Z` tag, all checks green -> production, gated by the
   #   "production" GitHub Environment's required reviewers (configure once
   #   in Settings > Environments - not something a workflow file can set).
-  # Both no-op (not fail) if their webhook secret isn't configured yet, same
-  # "degrade gracefully, don't hard-depend" posture as REDIS_URI elsewhere
-  # in this repo.
+  # Both no-op (not fail) if their webhook secret isn't configured yet, a
+  # missing secret skips the deploy instead of failing the pipeline.
   deploy-staging:
     name: Deploy to staging
     runs-on: ubuntu-latest

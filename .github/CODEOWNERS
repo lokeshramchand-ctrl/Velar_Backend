@@ -10,18 +10,12 @@
 /backend/routers/                          @lokeshramchand-ctrl
 /backend/statements/                       @lokeshramchand-ctrl
 /backend/engines/                          @lokeshramchand-ctrl
-/backend/services/merchant_resolver.py     @lokeshramchand-ctrl
-/backend/memory/                           @lokeshramchand-ctrl
 /backend/behaviour/                        @lokeshramchand-ctrl
 /backend/features/                         @lokeshramchand-ctrl
-/backend/clustering/                       @lokeshramchand-ctrl
 /backend/analytics/                        @lokeshramchand-ctrl
-/backend/rag/                              @lokeshramchand-ctrl
-/backend/feedback/                         @lokeshramchand-ctrl
 /backend/database/                         @lokeshramchand-ctrl
 /backend/repositories/                     @lokeshramchand-ctrl
-/backend/milvus/                           @lokeshramchand-ctrl
-/backend/embeddings/                       @lokeshramchand-ctrl
+/backend/ai/                               @lokeshramchand-ctrl
 /backend/core/                             @lokeshramchand-ctrl
 
 # --- Auth (both layers - see CLAUDE.md's auth section) ---
@@ -33,7 +27,6 @@
 /.github/                          @lokeshramchand-ctrl
 /backend/docker-compose*.yaml              @lokeshramchand-ctrl
 /backend/Dockerfile                        @lokeshramchand-ctrl
-/backend/tasks/                            @lokeshramchand-ctrl
 
 # --- Other deployables ---
 /admin-dashboard/                  @lokeshramchand-ctrl

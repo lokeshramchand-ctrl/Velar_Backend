@@ -28,7 +28,7 @@ The app points at one of three backends - `ApiEnvironment` in `lib/core/config/a
 | Environment | Default base URL | Override (`--dart-define`) |
 |---|---|---|
 | `production` (release default) | `https://velar.deploy.lokeshrc.me/` | `VELAR_API_BASE_URL` |
-| `local` | `http://10.0.2.2:9850/` on Android emulator, `http://localhost:9850/` elsewhere (matches `docker-compose_local.yaml`'s port) | `VELAR_LOCAL_API_BASE_URL` |
+| `local` | `http://10.0.2.2:9850/` on Android emulator, `http://localhost:9850/` elsewhere (matches `backend/docker-compose.yaml`'s port) | `VELAR_LOCAL_API_BASE_URL` |
 | `custom` | none - a URL a developer types in at runtime, stored via `customApiBaseUrlProvider` | n/a |
 
 Which one is active is a **runtime** choice, persisted on-device and switchable from Profile >
@@ -64,7 +64,7 @@ the launcher icon on every launch).
 ## Architecture
 
 Clean Architecture, feature-first: `lib/features/<feature>/{data,domain,presentation}` (see
-`auth`, `statements`, `analytics`, `app_update` for the full three-layer shape; simpler features
+`auth` and `statements` for the full three-layer shape; simpler features
 like `overview`, `signals`, `profile`, `legal`, `onboarding`, `upload` are presentation-only,
 reading from another feature's data layer). Shared cross-feature code lives in `lib/core/`
 (`config`, `network`, `routing`, `storage`, `theme`, `notifications`, `providers`, `utils`) and

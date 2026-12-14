@@ -46,7 +46,7 @@ async def validate_api_key(api_key_header: str = Security(api_key_header)) -> st
     Validates the incoming API key via a constant-time comparison against
     the single configured VELAR_API_KEY. This is already O(1) with no
     lookup - there's exactly one valid value, not a set of per-client keys -
-    so it has no need of Redis or any other cache in front of it.
+    so it needs no cache in front of it.
     """
     if not api_key_header:
         raise HTTPException(
@@ -61,17 +61,15 @@ async def validate_api_key(api_key_header: str = Security(api_key_header)) -> st
             detail="Invalid or revoked API Key"
         )
 
-    return "developer_id_789" # Returns the authenticated entity
+    return "client_app"  # the authenticated entity: the calling app, not a user
 
 
 async def validate_admin_key(admin_key_header: str = Security(admin_key_header)) -> str:
-    """Gates routers/pipelines.py's operational/batch endpoints. These run
-    expensive, system-wide jobs (full clustering passes, embedding syncs)
-    with no per-user scope, so VELAR_API_KEY - shipped inside every client
-    app binary and trivially extractable from the compiled app - isn't a
-    safe gate for them on its own. Unset ADMIN_API_KEY means these
-    endpoints are unreachable (503) rather than falling back to anything
-    permissive."""
+    """Gates /admin/*. VELAR_API_KEY ships inside every client app binary and is
+    trivially extractable, so it can't gate operator routes. Unset
+    ADMIN_API_KEY means those routes are unreachable (503) rather than
+    falling back to anything permissive."""
+
     if not settings.ADMIN_API_KEY:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

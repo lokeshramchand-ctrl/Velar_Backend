@@ -54,7 +54,7 @@ def _safe_filename(name: str) -> str:
 async def _get_owned_statement(statement_id: str, current_user: User) -> Statement:
     """404s if the statement doesn't exist *or* belongs to someone else -
     deliberately not 403, so a caller can't tell the difference between "not
-    yours" and "doesn't exist" (same posture already used for /memory/*)."""
+    yours" and "doesn't exist" (the same posture GET /jobs/{id} uses)."""
     statement = await statement_repo.get_by_id(statement_id)
     if statement is None or statement.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Statement not found")

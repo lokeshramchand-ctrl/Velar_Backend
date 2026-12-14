@@ -148,9 +148,6 @@ jobs:
       - name: Run Safety check on production dependencies
         run: safety check -r backend/requirements.txt --json
 
-      - name: Run Safety check on training dependencies (informational)
-        run: safety check -r backend/requirements-training.txt --json
-        continue-on-error: true
 
   # Gitleaks Secret Scanning (runs per commit)
   gitleaks-full:

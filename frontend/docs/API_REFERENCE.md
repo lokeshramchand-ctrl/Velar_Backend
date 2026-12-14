@@ -1,10 +1,10 @@
 # Velar Backend API Reference (for Flutter/Dart client)
 
-Extracted from the FastAPI backend source (`app.py`, `core/*.py`, `routers/*.py`, `feedback/api_router.py`). This is the contract the Dart networking/repository layer is generated against.
+Extracted from the FastAPI backend source (`app.py`, `core/*.py`, `routers/*.py`). This is the contract the Dart networking/repository layer is generated against.
 
 ## 0. Conventions
 
-**Base path**: no global prefix; routers mount their own prefixes (`/auth`, `/users`, `/v1`, `/v1/analytics`, `/v1/feedback`, `/v1/pipelines`, `/memory`, `/statements`, `/jobs`). Unauthenticated system routes (`/live`, `/ready`, `/health`, `/metrics`) sit at root.
+**Base path**: no global prefix; routers mount their own prefixes (`/auth`, `/users`, `/v1`, `/statements`, `/jobs`). Unauthenticated system routes (`/live`, `/ready`, `/health`) sit at root.
 
 **Two-layer auth, every non-system route requires layer 1 at minimum:**
 1. **API key (all routers, always)**: header `X-Velar-API-Key: <key>` — validated in `core/security.py::validate_api_key` against `settings.VELAR_API_KEY` via `secrets.compare_digest`. Not a per-user credential; authenticates the calling application only. There is no client-facing endpoint to obtain this key — it's a static value the mobile app ships/configures with.
@@ -49,22 +49,13 @@ Global default rate limit: **1000/day, 100/minute** per IP unless a handler over
 ## 1. Auth — `/auth` (API key only)
 
 ### `POST /auth/register` (5/min)
-Body: `{ email: string, password: string(8-128) }` → `201 UserPublic { id, email, full_name: string|null, is_active, email_verified, created_at }`. Errors: `409` email taken, `422` validation. Doesn't sign in: a code is emailed and login is refused until `/auth/verify-email` succeeds.
+Body: `{ email: string, password: string(8-128) }` → `201 UserPublic { id, email, full_name: string|null, is_active, created_at }`. Errors: `409` email taken, `422` validation. Doesn't sign in: call `/auth/login` next.
 
 ### `POST /auth/login` (10/min)
 Body: `{ email: string, password: string(1-128) }` → `200 TokenResponse { access_token, refresh_token, token_type: "bearer", expires_in: int }`. Errors: `401` bad credentials, `403` detail `Account is disabled` or `Email address is not verified` (route to code entry; a fresh code was just emailed), `429` too many failures for this email.
 
 ### `POST /auth/refresh` (20/min)
 Body: `{ refresh_token: string(1-1024) }` → `200 TokenResponse`. Refresh tokens are single-use/rotating. Errors: `401` invalid/expired/**reused** token (reuse revokes ALL sessions server-side — force full re-login on this error, don't just retry).
-
-### `POST /auth/verify-email` (10/min)
-Body: `{ email, code: string(8, case-insensitive) }` → `204`. Errors: `400` invalid/expired code (5 tries per code).
-
-### `POST /auth/resend-verification`, `POST /auth/forgot-password` (5/min)
-Body: `{ email }` → always `202`. One code per minute per account.
-
-### `POST /auth/reset-password` (10/min)
-Body: `{ email, code, new_password: string(8-128) }` → `204`. Ends every session. Errors: `400` invalid/expired code.
 
 ### `POST /auth/logout` (20/min)
 API key only (works even with an expired access token). Body: `{ refresh_token: string(1-1024) }` → `204`. Idempotent, unknown token = silent no-op.
@@ -186,78 +177,15 @@ completed_at: string|null
 
 ---
 
-## 5. V1 / Transaction Intelligence — `/v1`
+## 5. Explanations — `/v1/explain` (API key + JWT, 20/min)
 
-### `POST /v1/categorize` (API key + JWT, 50/min)
-Body: `{ text: string(1-2000) }` → `200 { merchant, category, confidence: number, transaction_id: string|null }`. Writes a standalone transaction doc as a side effect — **not** tied to any Statement, invisible to `/statements/*` endpoints.
+### `POST /v1/explain`
+Body: `{ transaction_text: string(1-2000), target_question?: string(<=500) }` → `200 { query, result }`. `result` is one of:
+- `{ explanation, confidence_in_explanation: "HIGH"|"MEDIUM"|"LOW", primary_data_source, generated_by: "llm"|"deterministic_fallback" }`
+- `{ error: string }` when no merchant history could be retrieved (the LLM is never called in that case).
 
-### `POST /v1/resolve` (API key + JWT)
-Body: `{ text: string(1-2000) }` → `200 { raw_text, cleaned_text, canonical_merchant, confidence: number, is_resolved: boolean, resolution_method: "exact_alias"|"substring"|"none" }`.
-
-### `POST /v1/confidence/evaluate` (API key + JWT)
-Body: `{ predicted_category: string(1-100), raw_confidence: number(0-1) }` → `200 { raw_category, final_category: TransactionCategory, confidence, is_hallucination_risk: boolean, calibration_applied: "none"|"identity" }`. `final_category` forced to `"Unknown"` if invalid category or confidence < 0.5.
-
-`TransactionCategory` enum: `Food, Travel, Entertainment, Bills, Friends, Education, Healthcare, Subscription, Shopping, Utility, Income, Unknown`.
-
----
-
-## 6. Analytics / AI Insights — `/v1/analytics` (API key + JWT unless noted)
-
-**No `response_model` on these handlers — shapes below are reverse-engineered from the actual return dicts, not schema-enforced. Treat as best-effort typed models with defensive parsing.**
-
-### `GET /v1/analytics/patterns/categories?days=30`
-→ `200` **array** of `{ category: string, total_amount: number, count: int }`.
-
-### `GET /v1/analytics/patterns/merchants?limit=5`
-→ `200` **array** of `{ merchant: string|null, visits: int, spent: number }` (different key names than the categories endpoint — no `count`/`total_amount` here).
-
-### `GET /v1/analytics/subscriptions`
-→ `200 { active_subscriptions: int, total_monthly_burn: number, details: { merchant, estimated_monthly_cost: number, periodicity_score: number, last_billed: string }[] }`.
-Requires the batch behavior-profiling pipeline to have run at least once, else `details` is empty.
-
-### `GET /v1/analytics/trends/mom`
-No params (server "now" vs previous calendar month). → `200 { current_spend, previous_spend, mom_growth_percentage: number, trend: "up"|"down" }` (0 growth also reports `"down"`, strict `>0` check).
-
-### `POST /v1/analytics/anomaly/check` (API key + JWT — evaluated against a merchant's global profile, not user-scoped)
-**Query params** (not JSON body!): `merchant: string`, `amount: number`.
-→ `200`, shape varies:
-```jsonc
-{ "is_anomaly": false, "reason": "Insufficient baseline data" }
-{ "is_anomaly": false, "reason": "Normal spending range" }
-{ "is_anomaly": true, "confidence": 0.0-0.99, "reason": "Amount is significantly higher/lower than the typical X.XX spent here." }
-```
-`confidence` key is **absent** (not null) on non-anomaly branches — model as optional.
-
----
-
-## 7. Feedback — `/v1/feedback` (API key + JWT)
-
-### `POST /v1/feedback/`
-**Trailing slash matters** — without it FastAPI 307-redirects; point Dio at `/v1/feedback/` directly.
-Body: `{ transaction_id: string(1-100), original_prediction: string(1-100), corrected_category: string(1-100), confidence: number(0-1) }`
-→ `200 { status: "success", feedback_recorded: boolean }` (`feedback_recorded` true only if `original_prediction != corrected_category`).
-
-This is what the Transaction sheet's "Looks right" / "Wrong category" buttons call.
-
----
-
-## 8. Not user-facing (documented for completeness — do not build mobile UI against these)
-
-- **`/memory`** (API key only, no JWT, not user-scoped) — shared cross-user merchant knowledge base.
-- **`/v1/pipelines`** (API key only) — operator-triggered batch maintenance jobs (behavior profiling, embedding sync, decay sweep, graph rebuild, clustering).
-- **`POST /v1/explain`** (`/v1/rag`, API key + JWT, 20/min) — RAG explanation endpoint; `result` field is untyped/unread, not scoped to a specific stored transaction. Flag before building UI around it.
-
-## 9. System (unauthenticated)
+## 6. System (unauthenticated)
 
 - `GET /live` → `200 { status: "alive" }`
-- `GET /ready` → `200/503 { status, services: { mongodb, milvus, ollama: "connected"|"disconnected"|"error"|"degraded" } }` (gated only on mongodb)
-- `GET /health` → `200 { status: "healthy"|"degraded", services, details }`
-- `GET /metrics` — Prometheus text format, not relevant to mobile.
-
-## 10. Open questions to confirm with backend before treating as final
-
-1. `/v1/analytics/*` responses aren't schema-enforced — could drift silently.
-2. `/v1/analytics/anomaly/check` and `/v1/pipelines/*` take query params, not JSON bodies.
-3. `/v1/feedback/` needs the trailing slash.
-4. `/statements/{id}/transactions` date filters aren't pre-validated — always send strict `YYYY-MM-DD`.
-5. `POST /v1/explain`'s `result` field shape is unknown (backing code not inspected).
+- `GET /ready` -> `200 { status: "ready" }` or `503 { status: "not_ready" }` (gated only on MongoDB)
+- `GET /health` -> `200 { status: "healthy"|"degraded", services: { mongodb, milvus, ollama: "connected"|"disconnected"|"error" } }`
