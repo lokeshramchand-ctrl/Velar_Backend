@@ -1,7 +1,7 @@
 import re
 from datetime import UTC, date, datetime
 from enum import Enum
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
@@ -40,20 +40,6 @@ class UserRole(str, Enum):
     ADMIN = "admin"
 
 
-class DeviceSession(BaseModel):
-    """Per-device session tracking for per-user/device authorization."""
-    device_id: str = Field(description="Unique device identifier (hashed)")
-    device_name: str = Field(description="User-friendly device name", default="Unknown Device")
-    user_agent: str | None = Field(description="Device user agent", default=None)
-    ip_address: str | None = Field(description="IP address from login", default=None)
-    last_login: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    is_trusted: bool = Field(default=False, description="Trusted devices skip MFA")
-    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    attestation_verified: bool = Field(default=False, description="Device has passed attestation")
-    attestation_type: str | None = Field(default=None, description="'play_integrity' or 'app_attest'")
-    attestation_at: datetime | None = Field(default=None, description="Last successful attestation timestamp")
-
-
 class User(CoreModel):
     """Persisted shape of a `users` document. `hashed_password` never leaves
     this model - API responses use `UserPublic` instead (see below)."""
@@ -63,13 +49,6 @@ class User(CoreModel):
     full_name: str | None = None
     is_active: bool = True
     role: UserRole = UserRole.USER
-    # Defaults True only so accounts created before verification existed
-    # aren't locked out; user_repo.create_user writes False explicitly.
-    email_verified: bool = True
-    # Access tokens issued before this are rejected (core/jwt_auth.py), so a
-    # password reset ends every session immediately, not at token expiry.
-    password_changed_at: datetime | None = None
-    devices: list[DeviceSession] = Field(default_factory=list, description="Tracked devices")
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
@@ -79,7 +58,7 @@ class User(CoreModel):
         # into a response just because someone forgot to also update this.
         return UserPublic(
             id=self.id, email=self.email, full_name=self.full_name,
-            is_active=self.is_active, email_verified=self.email_verified,
+            is_active=self.is_active,
             created_at=self.created_at,
         )
 
@@ -92,7 +71,6 @@ class UserPublic(BaseModel):
     email: EmailStr
     full_name: str | None
     is_active: bool
-    email_verified: bool
     created_at: datetime
 
 
@@ -119,37 +97,11 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=1, max_length=128)
-    device_id: SingleLine(128) | None = Field(default=None, description="Unique device identifier for device tracking")
-    device_name: SingleLine(100) | None = Field(default=None, description="User-friendly device name")
-    user_agent: SingleLine(512) | None = Field(default=None, description="Device user agent string")
-    attestation_token: str | None = Field(default=None, max_length=16384, description="Play Integrity / App Attest token")
-    attestation_type: Literal["play_integrity", "app_attest"] | None = Field(default=None)
-    attestation_nonce: str | None = Field(default=None, max_length=512, description="Nonce used for attestation")
 
     @field_validator("email")
     @classmethod
     def _normalize_email(cls, v: str) -> str:
         return v.lower()
-
-
-class EmailRequest(BaseModel):
-    """Body of resend-verification / forgot-password, and base of the
-    code-carrying requests below."""
-    email: EmailStr
-
-    @field_validator("email")
-    @classmethod
-    def _normalize_email(cls, v: str) -> str:
-        return v.lower()
-
-
-class VerifyEmailRequest(EmailRequest):
-    code: str = Field(..., min_length=1, max_length=32)
-
-
-class ResetPasswordRequest(EmailRequest):
-    code: str = Field(..., min_length=1, max_length=32)
-    new_password: str = Field(..., min_length=8, max_length=128)
 
 
 class TokenResponse(BaseModel):
@@ -184,12 +136,9 @@ class Transaction(CoreModel):
     amount: float
     category: str | None = None
     user_id: str = "system_user"
-    is_mock: bool = False
     timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
-    # Statement-derived fields (statements/statement_service.py). All optional/
-    # defaulted so the existing POST /v1/categorize write path (routers/v1.py),
-    # which only ever sets the fields above, needs no changes at all.
+    # Statement-derived fields, set by statements/statement_service.py.
     statement_id: str | None = None
     transaction_type: TransactionType = TransactionType.DEBIT
     status: TransactionStatus = TransactionStatus.SUCCESS
@@ -199,65 +148,8 @@ class Transaction(CoreModel):
     account_last4: str | None = None
     payment_method: str = "UPI"
     # How the category was decided: 0.95 known-merchant alias, 0.6 business
-    # keyword in the payee name, 0.0 no match (Uncategorized), 1.0 a user
-    # correction; None for incoming money and for rows stored before this
-    # field existed. Lets the app say *how* a category was decided.
+    # keyword in the payee name, 0.0 no match (Uncategorized); None for incoming money.
     categorization_confidence: float | None = None
-
-class Feedback(CoreModel):
-    id: str | None = Field(alias="_id", default=None)
-    transaction_id: str
-    merchant_name: str | None = None
-    prediction: str
-    corrected_category: str
-    confidence: float
-    is_correction: bool = False
-    user_id: str = "system_user"
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
-
-class CategorizeRequest(BaseModel):
-    text: str = Field(..., min_length=1, max_length=2000, description="Raw transaction SMS or bank statement text")
-
-class CategorizeResponse(BaseModel):
-    merchant: str
-    category: str
-    confidence: float
-    transaction_id: str | None = None
-
-class ResolutionResult(BaseModel):
-    raw_text: str
-    cleaned_text: str
-    canonical_merchant: str
-    confidence: float
-    is_resolved: bool
-    resolution_method: str = Field(description="exact_alias, substring, or none")
-
-
-class MemoryState(str, Enum):
-    EPHEMERAL = "EPHEMERAL"
-    TEMPORARY = "TEMPORARY"
-    PERMANENT = "PERMANENT"
-    ARCHIVED = "ARCHIVED"
-
-class MerchantProfile(BaseModel):
-    id: str | None = Field(alias="_id", default=None)
-    canonical_name: str
-    display_name: str | None = None
-    aliases: list[str] = Field(default_factory=list)
-    entity_type: str = "Unknown"  # e.g., "Individual", "Business"
-
-    # Phase 4 Core Variables
-    memory_state: MemoryState = MemoryState.EPHEMERAL
-    frequency: int = 1
-    first_seen: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    last_seen: datetime = Field(default_factory=lambda: datetime.now(UTC))
-
-    notes: str | None = None
-    confidence: float = 0.0
-    category: str | None = None
-    subcategory: str | None = None
-
-
 
 class TransactionCategory(str, Enum):
     FOOD = "Food"
@@ -272,13 +164,6 @@ class TransactionCategory(str, Enum):
     UTILITY = "Utility"
     INCOME = "Income"  # CREDIT transactions (money received) - not run through the expense rule engine, see statements/statement_service.py
     UNKNOWN = "Unknown"
-
-class ConfidenceEvaluation(BaseModel):
-    raw_category: str
-    final_category: TransactionCategory
-    confidence: float
-    is_hallucination_risk: bool
-    calibration_applied: str
 
 class BehaviorPattern(BaseModel):
     id: str | None = Field(alias="_id", default=None)
@@ -301,6 +186,16 @@ class BehaviorPattern(BaseModel):
     periodicity_score: float                   # 0.0 (highly random) to 1.0 (perfectly predictable interval)
     entropy_score: float                       # Measures predictability of spending amounts
     last_updated: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+    def to_embedding_text(self) -> str:
+        """Narrative form that gets embedded into Milvus."""
+        return (
+            f"Behavior footprint for {self.merchant_name}: "
+            f"Average transaction amount is {self.avg_amount:.2f} with a standard deviation of {self.std_dev:.2f}. "
+            f"Preferred time of day is {self.preferred_hour}:00. "
+            f"Weekly transaction frequency is {self.weekly_frequency:.2f}. "
+            f"Periodicity score is {self.periodicity_score:.2f} (1.0 means highly predictable)."
+        )
 
 
 # =====================================================================
@@ -420,12 +315,6 @@ class Statement(CoreModel):
     processing_completed_at: datetime | None = None
     processing_duration_ms: int | None = None
 
-    # Set once, the first time the client shows this period's Overview - the
-    # only backend-visible signal for "time to insight" (upload -> first
-    # viewed), since viewing a screen otherwise leaves no server-side trace.
-    # See repositories/statement_repository.py::mark_first_viewed.
-    first_viewed_at: datetime | None = None
-
 
 class Job(CoreModel):
     id: str | None = Field(alias="_id", default=None)
@@ -501,39 +390,6 @@ class TransactionListResponse(BaseModel):
     page_size: int
     total: int
     total_pages: int
-
-
-class AppPlatform(str, Enum):
-    ANDROID = "android"
-
-
-class AppRelease(CoreModel):
-    """A single uploaded build (routers/app_updates.py, self-hosted app
-    updater - no Play Store, no Shorebird account). The APK bytes live in
-    GridFS (database/mongo.py's app_releases_bucket); this is metadata only."""
-    id: str | None = Field(alias="_id", default=None)
-    platform: AppPlatform = AppPlatform.ANDROID
-    version_code: int  # Android versionCode - the only value the client compares to decide "is this newer"
-    version_name: str  # Android versionName - human-facing, e.g. "1.2.0"
-    release_notes: str = ""
-    min_supported_version_code: int | None = None  # below this, the client should treat the update as mandatory
-    gridfs_file_id: str
-    sha256: str
-    size_bytes: int
-    is_latest: bool = True
-    uploaded_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
-
-
-class AppReleaseResponse(BaseModel):
-    platform: AppPlatform
-    version_code: int
-    version_name: str
-    release_notes: str
-    min_supported_version_code: int | None
-    sha256: str
-    size_bytes: int
-    uploaded_at: datetime
-    download_url: str
 
 
 class StatementAnalyticsResponse(StatementAnalytics):

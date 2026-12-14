@@ -39,7 +39,6 @@ class UserRepository:
             "email": email,
             "hashed_password": hashed_password,
             "is_active": True,
-            "email_verified": False,
             "created_at": now,
             "updated_at": now,
         }
@@ -74,15 +73,6 @@ class UserRepository:
             return None
         doc["_id"] = str(doc["_id"])
         return User(**doc)
-
-    async def get_all(self, limit: int = 1000) -> list[User]:
-        """Retrieve all users. Use with pagination in production."""
-        docs = await db.users.find().limit(limit).to_list(None)
-        users = []
-        for doc in docs:
-            doc["_id"] = str(doc["_id"])
-            users.append(User(**doc))
-        return users
 
     async def list_page(self, page: int, page_size: int) -> tuple[list[User], int]:
         total = await db.users.count_documents({})

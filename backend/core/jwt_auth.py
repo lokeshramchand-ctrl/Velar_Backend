@@ -1,5 +1,4 @@
 import logging
-import math
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -47,14 +46,10 @@ def create_access_token(user_id: str, scopes: list[str] | None = None) -> tuple[
     return token, int(lifetime.total_seconds())
 
 
-def generate_refresh_token(device_id: str | None = None) -> tuple[str, datetime]:
-    """Opaque, high-entropy token with optional device tracking. Returns
+def generate_refresh_token() -> tuple[str, datetime]:
+    """Opaque, high-entropy token. Returns
     (raw_token, expires_at); only the raw token is ever returned to the
-    client, never persisted in plaintext.
-
-    Args:
-        device_id: Optional device identifier for per-device authorization
-    """
+    client, never persisted in plaintext."""
     raw_token = secrets.token_urlsafe(48)
     expires_at = datetime.now(UTC) + timedelta(days=settings.JWT_REFRESH_TOKEN_EXPIRE_DAYS)
     return raw_token, expires_at
@@ -89,11 +84,6 @@ def decode_access_token(token: str) -> dict:
     return payload
 
 
-def _as_utc(dt: datetime) -> datetime:
-    # Mongo hands back naive datetimes that are already UTC.
-    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
-
-
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Security(bearer_scheme),
 ) -> User:
@@ -115,14 +105,7 @@ async def get_current_user(
     user_id = payload.get("sub")
     user = await user_repo.get_by_id(user_id) if user_id else None
 
-    # A password reset invalidates every access token issued before it, not
-    # just the refresh tokens - otherwise a stolen token outlives the reset.
-    # iat has whole-second precision, so round the cutoff up: a token from the
-    # same second as the reset is rejected rather than possibly let through.
-    issued_before_reset = user is not None and user.password_changed_at is not None and (
-        payload.get("iat", 0) < math.ceil(_as_utc(user.password_changed_at).timestamp())
-    )
-    if user is None or issued_before_reset:
+    if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid access token",

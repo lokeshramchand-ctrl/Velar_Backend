@@ -1,43 +1,21 @@
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
+from ai.explainer import explainer
 from core.jwt_auth import get_current_user
 from core.rate_limiter import limiter
-from rag.context_builder import context_builder
-from rag.generator import explanation_generator
-from rag.retriever import context_retriever
 
 router = APIRouter(prefix="/v1", tags=["Explainability"], dependencies=[Depends(get_current_user)])
 
+
 class ExplainRequest(BaseModel):
     transaction_text: str = Field(..., min_length=1, max_length=2000)
-    target_question: str = Field(
-        default="Why was this transaction categorized this way?", max_length=500
-    )
+    target_question: str = Field(default="Why was this transaction categorized this way?", max_length=500)
+
 
 @router.post("/explain")
+# Each call costs an embedding plus an LLM generation: a resource-exhaustion vector, so tighter than the default.
 @limiter.limit("20/minute;200/day")
 async def explain_transaction(request: Request, payload: ExplainRequest):
-    """
-    RAG Pipeline: Retrieves behavioral vectors and generates a strict, grounded explanation.
-    Rate-limited tighter than the default (20/minute, 200/day per user) since each call triggers an
-    embedding call plus an LLM generation call against Ollama - both expensive
-    relative to the rest of the API, and a plausible resource-exhaustion vector.
-    """
-    # 1. Retrieve
-    raw_context = await context_retriever.fetch_grounded_context(payload.transaction_text)
-
-    # 2. Build
-    formatted_context = context_builder.build_prompt_string(raw_context)
-
-    # 3. Generate
-    explanation = await explanation_generator.generate_explanation(
-        query=payload.target_question,
-        context_string=formatted_context
-    )
-
-    return {
-        "query": payload.transaction_text,
-        "retrieved_documents": len(raw_context),
-        "result": explanation
-    }
+    """Grounded explanation: answers only from retrieved merchant behaviour."""
+    return {"query": payload.transaction_text, "result": await explainer.explain(payload.transaction_text, payload.target_question)}

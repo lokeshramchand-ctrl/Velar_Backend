@@ -2,9 +2,7 @@ import json
 import logging
 from typing import Any
 
-import httpx
-
-from core.ollama_client import LLM_MODEL, get_ollama_host
+from ai.ollama import OllamaClient, ollama
 from models.schemas import InsightItem, InsightSeverity, StatementAnalytics
 
 logger = logging.getLogger(__name__)
@@ -16,20 +14,13 @@ _RECURRING_CHANGE_THRESHOLD = 0.10
 
 
 class StatementInsightGenerator:
-    """Reuses the Ollama-calling convention already established in
-    rag/generator.py (httpx + core.ollama_client.get_ollama_host() +
-    format: "json" + a strict, grounding-only system prompt), but for a
-    different task: summarizing a whole statement's already-computed
-    analytics into natural-language observations. That's distinct from what
-    rag/generator.py::ExplanationGenerator does (explaining one
-    categorization decision from merchant behavior context) and isn't a fit
-    to force onto that class.
+    """Summarizes a statement's already-computed analytics into short
+    observations. The LLM only ever sees those analytics JSON figures, never
+    raw rows, and is told not to invent numbers; when it is unavailable the
+    same observations are computed deterministically."""
 
-    Grounded strictly in the analytics JSON already computed by
-    analytics/statement_analytics.py - never given raw transaction rows or
-    asked to invent a figure, so it can't report a number that doesn't
-    reconcile with what's actually persisted.
-    """
+    def __init__(self, llm: OllamaClient) -> None:
+        self._llm = llm
 
     system_prompt = """
 You are the Velar Financial Insights Engine.
@@ -58,29 +49,10 @@ RULES:
 
         prompt = f"CONTEXT:\n{json.dumps(context, default=str)}\n\nGenerate the insights JSON array now."
 
-        payload = {
-            "model": LLM_MODEL,
-            "system": self.system_prompt,
-            "prompt": prompt,
-            "stream": False,
-            "format": "json",
-        }
-
         try:
-            async with httpx.AsyncClient() as client:
-                api_url = f"{get_ollama_host()}/api/generate"
-                # This runs in a background job, not on a request path, and a
-                # CPU-only Ollama routinely needs well over 30s for a
-                # statement-sized prompt.
-                response = await client.post(api_url, json=payload, timeout=180.0)
-                response.raise_for_status()
-                data = response.json()
-                raw_items = json.loads(data["response"])
+            # Background job, and a CPU-only Ollama routinely needs well over 30s here.
+            raw_items = json.loads(await self._llm.generate_json(self.system_prompt, prompt, timeout=180.0))
         except Exception:
-            # Insights are additive value on top of already-persisted
-            # analytics - an Ollama/network hiccup here is never a reason to
-            # fail the whole statement-processing job (see
-            # statements/statement_service.py).
             logger.warning("Statement insight generation failed - using computed insights instead.", exc_info=True)
             base_insights = self._computed_insights(analytics)
         else:
@@ -205,4 +177,4 @@ RULES:
         return items
 
 
-statement_insight_generator = StatementInsightGenerator()
+statement_insight_generator = StatementInsightGenerator(ollama)

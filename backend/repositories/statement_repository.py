@@ -1,5 +1,5 @@
 import logging
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time
 from typing import Any
 
 from bson import ObjectId
@@ -83,21 +83,6 @@ class StatementRepository:
             return None
         doc["_id"] = str(doc["_id"])
         return Statement(**doc)
-
-    async def mark_first_viewed(self, statement_id: str) -> bool:
-        """Idempotent: the `first_viewed_at: None` filter means only the
-        first call ever matches, so the client can call this every time the
-        Overview screen mounts without it costing a real write or clobbering
-        the original timestamp."""
-        try:
-            oid = ObjectId(statement_id)
-        except (InvalidId, TypeError):
-            return False
-        result = await db.statements.update_one(
-            {"_id": oid, "first_viewed_at": None},
-            {"$set": {"first_viewed_at": datetime.now(UTC)}},
-        )
-        return result.modified_count > 0
 
     async def list_for_user(
         self,
@@ -210,35 +195,18 @@ class StatementRepository:
             },
         )
 
-    async def fail_stale_unfinished(self, older_than_minutes: int, error_message: str) -> int:
-        """Fails statements stuck PENDING/PROCESSING past the cutoff that have
-        no live (QUEUED/RUNNING) job - a statement whose job was never created,
-        or already failed. The job-driven sweep can't see those; a statement
-        with a live job is left to that sweep so a queued-but-healthy upload
-        is never failed early."""
-        cutoff = datetime.now(UTC) - timedelta(minutes=older_than_minutes)
-        candidates = db.statements.find(
+    async def fail_unfinished(self, error_message: str) -> None:
+        """Startup sweep, paired with JobRepository.fail_unfinished."""
+        await db.statements.update_many(
+            {"processing_status": {"$in": [StatementStatus.PENDING.value, StatementStatus.PROCESSING.value]}},
             {
-                "processing_status": {"$in": [StatementStatus.PENDING.value, StatementStatus.PROCESSING.value]},
-                "uploaded_at": {"$lt": cutoff},
+                "$set": {
+                    "processing_status": StatementStatus.FAILED.value,
+                    "error_message": error_message,
+                    "processing_completed_at": datetime.now(UTC),
+                }
             },
-            {"current_job_id": 1},
         )
-        failed = 0
-        async for doc in candidates:
-            job_id = doc.get("current_job_id")
-            if job_id:
-                try:
-                    live = await db.jobs.find_one(
-                        {"_id": ObjectId(job_id), "status": {"$in": ["QUEUED", "RUNNING"]}}, {"_id": 1}
-                    )
-                except InvalidId:
-                    live = None
-                if live:
-                    continue
-            await self.mark_failed(str(doc["_id"]), error_message)
-            failed += 1
-        return failed
 
     async def delete(self, statement_id: str) -> None:
         await db.statements.delete_one({"_id": ObjectId(statement_id)})

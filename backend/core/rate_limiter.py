@@ -28,17 +28,9 @@ def user_or_ip(request: Request) -> str:
     return get_remote_address(request)
 
 
-# Backed by Redis when REDIS_URI is configured so limits are shared across
-# every backend replica behind a load balancer. SlowAPI's in-memory default
-# counts requests per-process - harmless with exactly one instance, but it
-# silently stops enforcing any real limit the moment this app runs as more
-# than one (the shape actually needed once traffic justifies horizontal
-# scaling). storage_uri=None falls back to in-memory automatically, so
-# single-instance/local dev needs no Redis to work.
-limiter = Limiter(
-    key_func=user_or_ip,
-    storage_uri=settings.REDIS_URI or None,
-)
+# In-memory counters: correct because the app runs as one process per database
+# (ARCHITECTURE.md). Running replicas would need a shared storage_uri here.
+limiter = Limiter(key_func=user_or_ip)
 
 _API_CALL_LIMIT = parse_limit(settings.RATE_LIMIT_API_CALLS)
 _UNLIMITED_PATHS = {"/live", "/ready", "/health", "/metrics"}
@@ -61,7 +53,7 @@ class GlobalRateLimitMiddleware:
         request = Request(scope)
         try:
             allowed = limiter.limiter.hit(_API_CALL_LIMIT, "api", user_or_ip(request))
-        except Exception:  # fail open: a Redis outage shows on /ready, not as a 500 on every route
+        except Exception:  # fail open: a limiter fault must not turn into a 500 on every route
             logger.exception("Global rate limit check failed")
             allowed = True
 

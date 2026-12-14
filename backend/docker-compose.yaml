@@ -1,0 +1,88 @@
+# Whole stack for local use: docker compose up --build
+# MongoDB + Milvus (etcd, minio) + Ollama + the API. Pull models once:
+#   docker compose exec ollama ollama pull nomic-embed-text && docker compose exec ollama ollama pull llama3
+services:
+  mongodb:
+    image: mongo:6.0
+    restart: always
+    ports: ["127.0.0.1:27017:27017"]
+    volumes: [mongo_data:/data/db]
+    healthcheck:
+      # TCP connect, not mongosh: mongosh took minutes to answer on a loaded machine.
+      test: ["CMD-SHELL", "timeout 3 bash -c '</dev/tcp/127.0.0.1/27017'"]
+      interval: 10s
+      retries: 5
+      start_period: 20s
+
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.18
+    restart: always
+    environment: {ETCD_AUTO_COMPACTION_MODE: revision, ETCD_AUTO_COMPACTION_RETENTION: "1000"}
+    volumes: [etcd_data:/etcd]
+    command: etcd -advertise-client-urls=http://127.0.0.1:2379 -listen-client-urls=http://0.0.0.0:2379 --data-dir /etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 30s
+      retries: 5
+
+  minio:
+    image: quay.io/minio/minio:latest
+    restart: always
+    environment: {MINIO_ROOT_USER: minioadmin, MINIO_ROOT_PASSWORD: minioadmin}
+    volumes: [minio_data:/data]
+    command: minio server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      retries: 5
+
+  milvus:
+    image: milvusdb/milvus:v2.5.3
+    restart: always
+    command: ["milvus", "run", "standalone"]
+    environment: {ETCD_ENDPOINTS: "etcd:2379", MINIO_ADDRESS: "minio:9000"}
+    volumes: [milvus_data:/var/lib/milvus]
+    ports: ["127.0.0.1:19530:19530"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 30s
+      retries: 5
+      start_period: 90s
+    depends_on:
+      etcd: {condition: service_healthy}
+      minio: {condition: service_healthy}
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: always
+    volumes: [ollama_data:/root/.ollama]
+    ports: ["127.0.0.1:11434:11434"]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      retries: 5
+      start_period: 20s
+
+  velar-backend:
+    build: .
+    restart: always
+    env_file: [.env]
+    environment:
+      MONGODB_URI: mongodb://mongodb:27017
+      MILVUS_URI: http://milvus:19530
+      OLLAMA_URI: http://ollama:11434
+    ports: ["9850:8000"]
+    depends_on:
+      mongodb: {condition: service_healthy}
+      milvus: {condition: service_healthy}
+      ollama: {condition: service_healthy}
+    tmpfs: [/tmp, /var/tmp, /run]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+volumes:
+  mongo_data:
+  etcd_data:
+  minio_data:
+  milvus_data:
+  ollama_data:

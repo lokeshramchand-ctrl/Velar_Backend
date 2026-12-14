@@ -1,33 +1,45 @@
-from typing import Any
-
 from database.mongo import db
+from models.schemas import InsightItem, InsightSeverity, TransactionType
+
+_Z_SCORE_THRESHOLD = 3.0  # the 3-sigma rule
 
 
 class AnomalyDetector:
-    async def flag_transaction(self, merchant_name: str, amount: float) -> dict[str, Any]:
-        """
-        Uses Phase 6 statistical baselines (mean, variance) to detect outlier spending
-        in real-time (e.g., using a 3-Sigma / Z-Score rule).
-        """
-        pattern = await db.behavior_patterns.find_one({"merchant_name": merchant_name})
+    """Flags payments far outside a merchant's learned spending baseline."""
 
-        if not pattern or pattern.get("std_dev", 0) == 0:
-            return {"is_anomaly": False, "reason": "Insufficient baseline data"}
+    async def flag_statement(self, user_id: str, statement_id: str) -> list[InsightItem]:
+        """One WARNING per debit in this statement that sits more than three
+        standard deviations from its merchant's mean. Needs a baseline: a
+        merchant with no profile or zero variance is skipped, never flagged."""
+        debits = [
+            t async for t in db.transactions.find(
+                {"user_id": user_id, "statement_id": statement_id, "transaction_type": TransactionType.DEBIT.value}
+            )
+        ]
+        merchants = list({t["merchant"] for t in debits if t.get("merchant")})
+        baselines = {
+            p["merchant_name"]: p async for p in db.behavior_patterns.find({"merchant_name": {"$in": merchants}})
+        }
 
-        avg_amount = pattern["avg_amount"]
-        std_dev = pattern["std_dev"]
+        signals = []
+        for t in debits:
+            baseline = baselines.get(t.get("merchant"))
+            if not baseline or baseline["std_dev"] == 0:
+                continue
+            z = abs(t["amount"] - baseline["avg_amount"]) / baseline["std_dev"]
+            if z > _Z_SCORE_THRESHOLD:
+                direction = "higher" if t["amount"] > baseline["avg_amount"] else "lower"
+                signals.append(
+                    InsightItem(
+                        type="anomaly",
+                        message=(
+                            f"₹{t['amount']:,.0f} to {t['merchant']} is unusually {direction} "
+                            f"than the typical ₹{baseline['avg_amount']:,.0f}."
+                        ),
+                        severity=InsightSeverity.WARNING,
+                    )
+                )
+        return signals
 
-        # Z-Score Calculation: How many standard deviations away from the mean is this?
-        z_score = abs(amount - avg_amount) / std_dev
-
-        if z_score > 3.0: # 3 Sigma Rule
-            direction = "higher" if amount > avg_amount else "lower"
-            return {
-                "is_anomaly": True,
-                "confidence": min(0.99, z_score / 10.0),
-                "reason": f"Amount is significantly {direction} than the typical {avg_amount:.2f} spent here."
-            }
-
-        return {"is_anomaly": False, "reason": "Normal spending range"}
 
 anomaly_detector = AnomalyDetector()

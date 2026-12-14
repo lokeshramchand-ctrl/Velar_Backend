@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import PurePosixPath
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 
 from core.config import settings
 from core.jwt_auth import get_current_user
@@ -37,7 +37,7 @@ from statements.pdf_parser import (
     UnsupportedStatementError,
     statement_parser,
 )
-from tasks import statement_tasks
+from statements.statement_service import statement_service
 
 logger = logging.getLogger(__name__)
 
@@ -97,10 +97,11 @@ def _inspect_statement_pdf(raw_bytes: bytes, password: str | None):
 
 
 @router.post("/upload", response_model=StatementUploadResponse, status_code=status.HTTP_202_ACCEPTED)
-# Each upload runs PDF parsing plus an LLM insight call on the worker.
+# Each upload costs PDF parsing plus an LLM insight call.
 @limiter.limit("10/minute;50/day")
 async def upload_statement(
     request: Request,
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(..., description="A Google Pay 'Transaction statement' PDF"),
     password: str | None = Form(None, max_length=256, description="PDF password, if the statement is password-protected"),
     keep_original_pdf: bool = Form(
@@ -174,35 +175,17 @@ async def upload_statement(
         )
     )
 
-    job = None
-    try:
-        job = await job_repo.create(
-            Job(
-                user_id=current_user.id,
-                job_type=JobType.STATEMENT_PROCESSING,
-                resource_type="statement",
-                resource_id=statement.id,
-            )
+    job = await job_repo.create(
+        Job(
+            user_id=current_user.id,
+            job_type=JobType.STATEMENT_PROCESSING,
+            resource_type="statement",
+            resource_id=statement.id,
         )
-        await statement_repo.set_job(statement.id, job.id)
-        await asyncio.to_thread(
-            statement_tasks.process_statement_task.delay, statement.id, job.id, full_text
-        )
-    except Exception as e:
-        # Broker (or Mongo) failed - don't leave the client polling a job nothing
-        # will ever pick up. Retry is on the caller (re-upload), not automatic.
-        logger.exception("Could not dispatch statement %s for processing.", statement.id)
-        # Fail the docs now so the statement is deletable (DELETE 409s while PENDING).
-        try:
-            await statement_repo.mark_failed(statement.id, "Processing queue unavailable")
-            if job:
-                await job_repo.mark_failed(job.id, "Processing queue unavailable")
-        except Exception:
-            logger.exception("Could not mark statement %s failed after dispatch error.", statement.id)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Processing queue is currently unavailable. Please try again shortly.",
-        ) from e
+    )
+    await statement_repo.set_job(statement.id, job.id)
+    # Runs after the 202 is sent, inside this process (see ARCHITECTURE.md for why not a task queue).
+    background_tasks.add_task(statement_service.process_statement, statement.id, job.id, full_text)
 
     logger.info("Statement %s queued for processing (job %s).", statement.id, job.id)
     return StatementUploadResponse(statement_id=statement.id, job_id=job.id, status=statement.processing_status)
@@ -241,10 +224,9 @@ async def get_statement(statement_id: str, current_user: User = Depends(get_curr
 
 @router.delete("/{statement_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_statement(statement_id: str, current_user: User = Depends(get_current_user)):
-    """Cascades: every transaction belonging to this statement, its job
-    history, and the retained original PDF. Deliberately does not touch
-    behavior_patterns or Milvus vectors - those are a shared, cross-
-    statement/cross-user merchant knowledge base, not this statement's data."""
+    """Cascades to the statement's transactions, job history and stored PDF.
+    Leaves behavior_patterns and Milvus alone: that is a shared, cross-user
+    merchant knowledge base, not this statement's data."""
     statement = await _get_owned_statement(statement_id, current_user)
     # No linked job means dispatch never started, so nothing can write to it: stay deletable.
     if statement.current_job_id and statement.processing_status in (StatementStatus.PENDING, StatementStatus.PROCESSING):
@@ -255,16 +237,6 @@ async def delete_statement(statement_id: str, current_user: User = Depends(get_c
     if statement.gridfs_file_id:
         await statement_repo.delete_pdf(statement.gridfs_file_id)
     await statement_repo.delete(statement_id)
-
-
-@router.post("/{statement_id}/viewed", status_code=status.HTTP_204_NO_CONTENT)
-async def mark_statement_viewed(statement_id: str, current_user: User = Depends(get_current_user)):
-    """Fired once by the client when a period's Overview is first shown.
-    Powers the admin activation-funnel's "time to insight" metric
-    (analytics/activation_metrics.py) - idempotent, so the client can call
-    it on every Overview mount with no extra bookkeeping on its side."""
-    await _get_owned_statement(statement_id, current_user)
-    await statement_repo.mark_first_viewed(statement_id)
 
 
 @router.get("/{statement_id}/transactions", response_model=TransactionListResponse)
