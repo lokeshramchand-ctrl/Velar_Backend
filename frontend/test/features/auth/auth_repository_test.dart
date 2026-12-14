@@ -5,7 +5,6 @@ import 'package:velar/core/network/api_client.dart';
 import 'package:velar/core/network/api_exception.dart';
 import 'package:velar/core/storage/token_storage.dart';
 import 'package:velar/features/auth/data/auth_repository.dart';
-import 'package:velar/features/auth/presentation/email_code_screens.dart';
 
 import '../../support/fake_http_client_adapter.dart';
 import '../../support/fake_secure_storage_platform.dart';
@@ -135,15 +134,14 @@ void main() {
     });
   });
 
-  group('email verification and reset', () {
-    test("an unverified account's login 403 is recognised, a disabled one's is not", () async {
+  group('disabled accounts', () {
+    test("a disabled account's login 403 stores no session", () async {
       FakeResponse forbidden(String detail) => FakeResponse(
             statusCode: 403,
             body: {
               'error': {'detail': detail, 'request_id': 'req_1'},
             },
           );
-      adapter.queue('POST', '/auth/login', forbidden('Email address is not verified'));
       adapter.queue('POST', '/auth/login', forbidden('Account is disabled'));
 
       Future<Object?> loginError() async {
@@ -155,17 +153,8 @@ void main() {
         return null;
       }
 
-      expect(isEmailNotVerified(await loginError()), isTrue);
-      expect(isEmailNotVerified(await loginError()), isFalse);
+      expect(await loginError(), isA<ApiException>());
       expect(await tokenStorage.hasSession(), isFalse);
-    });
-
-    test('reset sends the snake_case body the backend expects', () async {
-      adapter.queue('POST', '/auth/reset-password', const FakeResponse(statusCode: 204));
-
-      await repository.resetPassword(email: 'test@velar.dev', code: 'ABCD2345', newPassword: 'NewPass456!');
-
-      expect(adapter.requests.single.data, {'email': 'test@velar.dev', 'code': 'ABCD2345', 'new_password': 'NewPass456!'});
     });
   });
 }

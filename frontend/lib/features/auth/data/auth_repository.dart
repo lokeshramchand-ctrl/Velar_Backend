@@ -29,18 +29,6 @@ class AuthRepository {
     return fetchCurrentUser();
   }
 
-  Future<void> verifyEmail({required String email, required String code}) =>
-      _apiClient.post('/auth/verify-email', data: {'email': email, 'code': code});
-
-  Future<void> resendVerification({required String email}) =>
-      _apiClient.post('/auth/resend-verification', data: {'email': email});
-
-  Future<void> forgotPassword({required String email}) =>
-      _apiClient.post('/auth/forgot-password', data: {'email': email});
-
-  Future<void> resetPassword({required String email, required String code, required String newPassword}) =>
-      _apiClient.post('/auth/reset-password', data: {'email': email, 'code': code, 'new_password': newPassword});
-
   Future<void> logout() async {
     final refreshToken = await _tokenStorage.readRefreshToken();
     if (refreshToken != null) {

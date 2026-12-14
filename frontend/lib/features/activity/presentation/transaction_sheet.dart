@@ -7,17 +7,11 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/avatar_chip.dart';
-import '../../../shared/widgets/app_buttons.dart';
-import '../../../shared/widgets/signal_card.dart';
-import '../../../shared/widgets/category_icon.dart';
 import '../../../shared/widgets/bottom_sheet_scaffold.dart';
+import '../../../shared/widgets/signal_card.dart';
 import '../../statements/domain/transaction.dart';
 import '../../statements/presentation/period_providers.dart';
 import '../domain/explain_outcome.dart';
-
-const _kTransactionCategories = [
-  'Food', 'Travel', 'Entertainment', 'Bills', 'Friends', 'Education', 'Healthcare', 'Subscription', 'Shopping', 'Utility', 'Income', 'Unknown',
-];
 
 Future<void> showTransactionSheet(BuildContext context, Transaction transaction) {
   return showVelarSheet<void>(context, child: _TransactionSheetBody(transaction: transaction));
@@ -32,8 +26,6 @@ class _TransactionSheetBody extends ConsumerStatefulWidget {
 }
 
 class _TransactionSheetBodyState extends ConsumerState<_TransactionSheetBody> {
-  bool _submitting = false;
-  String? _feedbackResult;
   bool _explainLoading = false;
   ExplainOutcome? _explainOutcome;
 
@@ -49,52 +41,6 @@ class _TransactionSheetBodyState extends ConsumerState<_TransactionSheetBody> {
     } finally {
       if (mounted) setState(() => _explainLoading = false);
     }
-  }
-
-  Future<void> _submitFeedback(String correctedCategory) async {
-    setState(() => _submitting = true);
-    try {
-      final recorded = await ref.read(feedbackRepositoryProvider).submit(
-            transactionId: widget.transaction.id,
-            originalPrediction: widget.transaction.category ?? 'Unknown',
-            correctedCategory: correctedCategory,
-            confidence: 1.0,
-          );
-      setState(() => _feedbackResult = recorded ? 'Thanks - your correction trains Velar\'s merchant memory.' : 'Thanks for confirming.');
-    } catch (_) {
-      setState(() => _feedbackResult = "Couldn't record your feedback. Please try again.");
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
-  }
-
-  Future<void> _pickWrongCategory() async {
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet))),
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-              child: Text('Pick the right category', style: AppTypography.headline.copyWith(color: AppColors.text)),
-            ),
-            for (final category in _kTransactionCategories)
-              ListTile(
-                leading: CategoryIconTile(category: category, size: 36),
-                title: Text(category, style: AppTypography.label.copyWith(color: AppColors.text)),
-                onTap: () => Navigator.of(context).pop(category),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (selected != null) await _submitFeedback(selected);
   }
 
   @override
@@ -162,14 +108,6 @@ class _TransactionSheetBodyState extends ConsumerState<_TransactionSheetBody> {
               _detailRow(
                 'Category',
                 txn.category ?? 'Uncategorized',
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(txn.category ?? 'Uncategorized', style: AppTypography.label.copyWith(color: AppColors.text)),
-                    const SizedBox(width: 10),
-                    TextActionLink(label: 'Change', onPressed: _submitting ? () {} : _pickWrongCategory),
-                  ],
-                ),
               ),
               if (txn.referenceNumber != null) _detailRow('UPI transaction ID', txn.referenceNumber!, mono: true),
               if (txn.bank != null || txn.accountLast4 != null) _detailRow('Paid by', '${txn.bank ?? ''}${txn.accountLast4 != null ? ' ···${txn.accountLast4}' : ''}'.trim(), mono: true),
@@ -207,34 +145,6 @@ class _TransactionSheetBodyState extends ConsumerState<_TransactionSheetBody> {
           outcome: _explainOutcome,
           onRequest: txn.transactionType == TransactionType.credit ? null : _requestExplanation,
         ),
-        const SizedBox(height: 18),
-        if (_feedbackResult != null)
-          Center(child: Text(_feedbackResult!, textAlign: TextAlign.center, style: AppTypography.bodySmall.copyWith(color: AppColors.accentDim)))
-        else ...[
-          Row(
-            children: [
-              Expanded(
-                child: SecondaryPillButton(
-                  label: 'Looks right',
-                  foreground: AppColors.text,
-                  borderColor: AppColors.surface3,
-                  onPressed: _submitting ? null : () => _submitFeedback(txn.category ?? 'Unknown'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: SecondaryPillButton(
-                  label: 'Wrong category',
-                  foreground: AppColors.text,
-                  borderColor: AppColors.surface3,
-                  onPressed: _submitting ? null : _pickWrongCategory,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Center(child: Text("Your correction trains Velar's merchant memory.", textAlign: TextAlign.center, style: AppTypography.caption.copyWith(color: AppColors.textMuted))),
-        ],
       ],
     );
   }

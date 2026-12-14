@@ -100,7 +100,6 @@ class ProfileScreen extends ConsumerWidget {
               children: [
                 _NavRow(icon: Icons.calendar_month_outlined, title: 'Manage periods', trailing: '${periods.length}', onTap: () => context.push('/profile/periods')),
                 Divider(height: 1, color: AppColors.hairline),
-                _NavRow(icon: Icons.insights_rounded, title: 'Spending patterns', onTap: () => context.push('/profile/analytics')),
                 Divider(height: 1, color: AppColors.hairline),
                 Consumer(builder: (context, ref, _) {
                   final keep = ref.watch(keepOriginalPdfsProvider);

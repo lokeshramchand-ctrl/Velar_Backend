@@ -46,7 +46,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       return;
     }
-    context.pushReplacement('/verify-email', extra: (email: email, password: password));
   }
 
   @override

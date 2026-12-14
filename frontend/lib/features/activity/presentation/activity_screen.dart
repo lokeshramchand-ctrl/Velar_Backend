@@ -13,11 +13,11 @@ import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_retry.dart';
 import '../../../shared/widgets/skeleton.dart';
 import '../../../shared/widgets/velar_list_row.dart';
+import 'transaction_sheet.dart';
 import '../../statements/domain/statement.dart';
 import '../../statements/domain/transaction.dart';
 import '../../statements/presentation/period_providers.dart';
 import 'activity_controller.dart';
-import 'transaction_sheet.dart';
 import '../../../core/theme/motion.dart';
 
 class ActivityScreen extends ConsumerStatefulWidget {

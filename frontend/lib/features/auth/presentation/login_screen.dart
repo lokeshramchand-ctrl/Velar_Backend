@@ -14,7 +14,6 @@ import '../../developer/presentation/developer_settings.dart';
 import '../../statements/presentation/period_providers.dart';
 import 'auth_controller.dart';
 import 'auth_state.dart';
-import 'email_code_screens.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -45,11 +44,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final state = ref.read(authControllerProvider);
     if (state.hasError && mounted) {
       final error = state.error;
-      if (isEmailNotVerified(error)) {
-        // The backend just emailed a fresh code for this account.
-        context.push('/verify-email', extra: (email: email, password: password));
-        return;
-      }
       final message = error is ApiException ? error.message : 'Something went wrong. Please try again.';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     }
@@ -115,14 +109,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     if (value == null || value.isEmpty) return 'Enter your password';
                     return null;
                   },
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => context.push('/reset-password', extra: _emailController.text.trim()),
-                    style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
-                    child: Text('Forgot password?', style: AppTypography.buttonSmall.copyWith(color: AppColors.accentDim)),
-                  ),
                 ),
                 const SizedBox(height: 12),
                 PrimaryPillButton(label: 'Sign in', onPressed: _submit, loading: isLoading),
