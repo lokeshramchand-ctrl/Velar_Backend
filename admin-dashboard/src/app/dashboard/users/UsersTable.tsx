@@ -12,7 +12,6 @@ export interface AdminUserSummary {
   full_name: string | null;
   is_active: boolean;
   role: "user" | "admin";
-  device_count: number;
   created_at: string;
 }
 
@@ -44,7 +43,6 @@ export default function UsersTable({ users, currentUserId }: { users: AdminUserS
               <th className="px-4 py-2 font-medium">User</th>
               <th className="px-4 py-2 font-medium">Role</th>
               <th className="px-4 py-2 font-medium">Status</th>
-              <th className="px-4 py-2 font-medium">Devices</th>
               <th className="px-4 py-2 font-medium">Joined</th>
               <th className="px-4 py-2 font-medium text-right">Actions</th>
             </tr>
@@ -67,7 +65,6 @@ export default function UsersTable({ users, currentUserId }: { users: AdminUserS
                 <td className="px-4 py-3">
                   <StatusBadge status={u.is_active ? "ACTIVE" : "DISABLED"} />
                 </td>
-                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">{u.device_count}</td>
                 <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">{new Date(u.created_at).toLocaleDateString()}</td>
                 <td className="px-4 py-3">
                   <UserRowActions userId={u.id} isActive={u.is_active} role={u.role} isSelf={u.id === currentUserId} />

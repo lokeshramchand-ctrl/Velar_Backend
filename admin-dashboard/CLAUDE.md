@@ -52,12 +52,11 @@ under `src/app/**` and `src/components/`).
 
 | Route | What it does |
 |---|---|
-| `/dashboard` | KPIs: user/job/statement counts, latest release per platform |
+| `/dashboard` | KPIs: user/job/statement counts |
 | `/dashboard/users` | List, search, enable/disable, promote/demote, soft-delete users |
-| `/dashboard/users/[id]` | One user's profile and tracked devices |
+| `/dashboard/users/[id]` | One user's profile |
 | `/dashboard/jobs` | Cross-user statement-processing job list, filterable by status |
 | `/dashboard/statements` | Cross-user uploaded-statement list, filterable by status |
-| `/dashboard/releases` | Every published Android build, plus a form to publish a new one |
 
 <!-- BEGIN:nextjs-agent-rules -->
 

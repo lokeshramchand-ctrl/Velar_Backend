@@ -1,7 +1,7 @@
 # Velar Admin Dashboard
 
 A Next.js admin dashboard for [velar-backend](../README.md): user management, job/statement
-monitoring, and Android release publishing.
+monitoring.
 
 ## Architecture
 
@@ -50,9 +50,8 @@ very first one, since there's deliberately no self-serve "become an admin" endpo
 
 | Route                  | What it does                                                          |
 | ----------------------- | ---------------------------------------------------------------------- |
-| `/dashboard`            | KPIs: user/job/statement counts, latest release per platform           |
+| `/dashboard`            | KPIs: user/job/statement counts           |
 | `/dashboard/users`      | List, search, enable/disable, promote/demote, soft-delete users        |
-| `/dashboard/users/[id]` | One user's profile and tracked devices                                 |
+| `/dashboard/users/[id]` | One user's profile                                 |
 | `/dashboard/jobs`       | Cross-user statement-processing job list, filterable by status         |
 | `/dashboard/statements` | Cross-user uploaded-statement list, filterable by status                |
-| `/dashboard/releases`   | Every published Android build, plus a form to publish a new one        |

@@ -7,7 +7,6 @@ const NAV_ITEMS = [
   { href: "/dashboard/users", label: "Users" },
   { href: "/dashboard/jobs", label: "Jobs" },
   { href: "/dashboard/statements", label: "Statements" },
-  { href: "/dashboard/releases", label: "Releases" },
 ];
 
 export default async function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
