@@ -25,7 +25,7 @@ Next.js admin (BFF)       ─┘                                   │          
 | Parse | `GooglePayStatementParser` | `statements/pdf_parser.py` |
 | Categorize | `TransactionBuilder` → `RuleEngine` | `statements/transaction_builder.py`, `engines/rule_engine.py` |
 | Persist (idempotent upsert on `user_id + reference_number`) | `TransactionRepository` | `repositories/` |
-| Profile merchants | `BehaviorEngine` | `behaviour/`, `features/` |
+| Profile merchants | `MerchantProfiler` | `behaviour/merchant_profiler.py` |
 | Embed profiles | `VectorStore` | `ai/vector_store.py` |
 | Analytics | `StatementAnalyticsEngine` | `analytics/statement_analytics.py` |
 | Anomaly signals | `AnomalyDetector` | `analytics/anomaly_detection.py` |
@@ -69,7 +69,6 @@ Next.js admin (BFF)       ─┘                                   │          
 - **No CORS unless `CORS_ORIGINS` is set.** Closed by default.
 - **Blocking work stays off the event loop.** pdfplumber and pymilvus run via `asyncio.to_thread`.
 - **`category_breakdown` includes Income.** Spending views must exclude it.
-- **Periodicity counts distinct timestamps**, so re-uploaded statements don't look like perfectly regular payments.
 - **The dashboard keeps every credential server-side** (`"server-only"` in `src/lib/backend.ts`, `session.ts`).
 
 ## 6. Ask before changing

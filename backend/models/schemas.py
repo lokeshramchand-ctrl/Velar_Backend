@@ -1,9 +1,8 @@
 import re
 from datetime import UTC, date, datetime
 from enum import Enum
-from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
 
@@ -12,14 +11,6 @@ def _single_line(v: str) -> str:
     if _CONTROL_CHARS.search(v):
         raise ValueError("must not contain control characters")
     return v
-
-
-def SingleLine(max_length: int):  # noqa: N802 - used like a type
-    return Annotated[
-        str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length),
-        AfterValidator(_single_line),
-    ]
 
 
 class CoreModel(BaseModel):
@@ -138,29 +129,15 @@ class TransactionCategory(str, Enum):
 class BehaviorPattern(BaseModel):
     id: str | None = Field(alias="_id", default=None)
     merchant_name: str
-
     avg_amount: float
-    median_amount: float
-    variance: float
     std_dev: float
-
     preferred_hour: int
-    time_bucket_distribution: dict[str, float]
-    weekday_distribution: list[float]
-    daily_frequency: float
-    weekly_frequency: float
-
-    periodicity_score: float
-    entropy_score: float
-    last_updated: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     def to_embedding_text(self) -> str:
         return (
             f"Behavior footprint for {self.merchant_name}: "
             f"Average transaction amount is {self.avg_amount:.2f} with a standard deviation of {self.std_dev:.2f}. "
-            f"Preferred time of day is {self.preferred_hour}:00. "
-            f"Weekly transaction frequency is {self.weekly_frequency:.2f}. "
-            f"Periodicity score is {self.periodicity_score:.2f} (1.0 means highly predictable)."
+            f"Preferred time of day is {self.preferred_hour}:00."
         )
 
 

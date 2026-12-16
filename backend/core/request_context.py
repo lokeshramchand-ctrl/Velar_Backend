@@ -19,43 +19,6 @@ def get_client_ip(request: Request) -> str:
     return "unknown"
 
 
-def get_user_agent(request: Request) -> str | None:
-    return request.headers.get("user-agent")
-
-
-def get_device_fingerprint(request: Request) -> str | None:
-    try:
-        components = [
-            request.headers.get("user-agent", ""),
-            request.headers.get("accept-language", ""),
-            request.headers.get("accept-encoding", ""),
-        ]
-        fingerprint_str = "|".join(components)
-
-        import hashlib
-        return hashlib.sha256(fingerprint_str.encode()).hexdigest()[:16]
-    except Exception as e:
-        logger.warning(f"Failed to generate device fingerprint: {str(e)}")
-        return None
-
-
-class RequestContextData:
-
-    def __init__(self, request: Request):
-        self.ip_address = get_client_ip(request)
-        self.user_agent = get_user_agent(request)
-        self.device_fingerprint = get_device_fingerprint(request)
-        self.request_id = request.scope.get("state", {}).get("request_id", "unknown")
-
-    def to_dict(self) -> dict:
-        return {
-            "ip_address": self.ip_address,
-            "user_agent": self.user_agent,
-            "device_fingerprint": self.device_fingerprint,
-            "request_id": self.request_id,
-        }
-
-
 def security_event(request: Request, event: str, level: int = logging.INFO, **fields) -> None:
     extra = " ".join(f"{k}={v}" for k, v in fields.items() if v is not None)
     security_logger.log(

@@ -464,18 +464,6 @@ def test_claim_and_mark_running_is_atomic(client, auth_user):
         mongo_client.close()
 
 
-def test_periodicity_ignores_duplicate_uploads_of_the_same_payment():
-    from features.periodicity import periodicity_extractor
-
-    one_off = [datetime(2026, 1, 5, 10, 0, tzinfo=UTC)] * 4 + [datetime(2026, 3, 9, 18, 0, tzinfo=UTC)] * 4
-    assert periodicity_extractor.calculate_periodicity(one_off)["periodicity_score"] == 0.0
-
-    monthly = [datetime(2026, m, 1, tzinfo=UTC) for m in range(1, 7)] * 2
-    result = periodicity_extractor.calculate_periodicity(monthly)
-    assert result["periodicity_score"] > 0.85
-    assert result["is_likely_subscription"] is True
-
-
 def test_statement_upload_rejects_non_pdf(client, auth_user):
     logger.info("Testing upload validation: a non-PDF file is rejected.")
     files = {"file": ("not_a_statement.txt", b"hello world", "text/plain")}
@@ -522,19 +510,6 @@ def test_users_me(client, auth_user):
     get_res = client.get("/users/me", headers=headers)
     assert get_res.status_code == 200
     assert get_res.json()["email"] == auth_user["email"]
-
-
-MULTIPART_HEADERS = {"X-Velar-API-Key": VALID_API_KEY}
-
-def _publish_release(client, version_code, version_name="1.0.0", apk_bytes=b"PK\x03\x04fake-apk-bytes-for-testing", filename="app.apk"):
-    files = {"apk": (filename, io.BytesIO(apk_bytes), "application/vnd.android.package-archive")}
-    data = {"version_code": str(version_code), "version_name": version_name, "release_notes": "Test release"}
-    return client.post(
-        "/app/releases",
-        files=files,
-        data=data,
-        headers={**MULTIPART_HEADERS, "X-Velar-Admin-Key": "test-admin-key-for-app-updates"},
-    )
 
 
 def _fresh_user(client, role=None):
@@ -598,13 +573,11 @@ def test_rule_engine_known_merchant_unmatched_and_keyword():
     assert keyword == {"merchant": "S.H.S CANTEEN 1", "category": "Food", "confidence": 0.6}
 
 
-def _pattern(name="Netflix", avg=499.0, std=20.0, periodicity=0.95):
+def _pattern(name="Netflix", avg=499.0, std=20.0):
     from models.schemas import BehaviorPattern
 
     return BehaviorPattern(
-        merchant_name=name, avg_amount=avg, median_amount=avg, variance=std * std, std_dev=std,
-        preferred_hour=9, time_bucket_distribution={"morning": 1.0}, weekday_distribution=[0.2] * 5 + [0, 0],
-        daily_frequency=0.03, weekly_frequency=0.25, periodicity_score=periodicity, entropy_score=0.1,
+        merchant_name=name, avg_amount=avg, std_dev=std, preferred_hour=9,
     )
 
 
@@ -647,7 +620,7 @@ def test_explain_falls_back_to_deterministic_answer_when_llm_fails(client, auth_
     result = _explain(client, auth_headers)
     assert result["generated_by"] == "deterministic_fallback"
     assert result["primary_data_source"] == "Netflix"
-    assert "499.00" in result["explanation"] and "recurring" in result["explanation"]
+    assert "499.00" in result["explanation"]
 
 
 def test_explain_falls_back_when_llm_output_is_invalid(client, auth_headers, explain_stubs):

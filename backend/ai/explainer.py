@@ -9,7 +9,6 @@ from models.schemas import BehaviorPattern
 
 logger = logging.getLogger(__name__)
 
-_RECURRING_SCORE = 0.85
 
 _SYSTEM_PROMPT = """
 You are the Velar Transaction Intelligence Reasoning Engine.
@@ -50,7 +49,6 @@ def render_context(patterns: list[BehaviorPattern]) -> str:
         f"    <NAME>{p.merchant_name}</NAME>\n"
         f"    <AVERAGE_AMOUNT>{p.avg_amount:.2f}</AVERAGE_AMOUNT>\n"
         f"    <STD_DEV>{p.std_dev:.2f}</STD_DEV>\n"
-        f"    <PERIODICITY_SCORE>{p.periodicity_score:.2f}</PERIODICITY_SCORE>\n"
         f"    <PREFERRED_HOUR>{p.preferred_hour}:00</PREFERRED_HOUR>\n"
         f"</MERCHANT_DATA>"
         for i, p in enumerate(patterns, 1)
@@ -63,10 +61,8 @@ class DeterministicExplainer:
         top = patterns[0]
         explanation = (
             f"{top.merchant_name} typically costs about {top.avg_amount:.2f} (std dev {top.std_dev:.2f}), "
-            f"most often around {top.preferred_hour}:00, with a regularity score of {top.periodicity_score:.2f}."
+            f"most often around {top.preferred_hour}:00."
         )
-        if top.periodicity_score >= _RECURRING_SCORE:
-            explanation += " Payments are regular enough to look like a recurring charge."
         return {
             "explanation": explanation,
             "confidence_in_explanation": "MEDIUM",

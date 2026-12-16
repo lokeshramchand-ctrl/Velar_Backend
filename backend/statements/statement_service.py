@@ -5,7 +5,7 @@ import time
 from ai.vector_store import VectorStore, vector_store
 from analytics.anomaly_detection import AnomalyDetector, anomaly_detector
 from analytics.statement_analytics import StatementAnalyticsEngine, statement_analytics_engine
-from behaviour.behavior_engine import BehaviorEngine, behavior_engine
+from behaviour.merchant_profiler import MerchantProfiler, merchant_profiler
 from database.mongo import db
 from models.schemas import BehaviorPattern, TransactionType
 from repositories.job_repository import JobRepository, job_repo
@@ -26,7 +26,7 @@ class StatementService:
         transactions: TransactionRepository,
         jobs: JobRepository,
         builder: TransactionBuilder,
-        behaviour: BehaviorEngine,
+        profiler: MerchantProfiler,
         vectors: VectorStore,
         analytics: StatementAnalyticsEngine,
         anomalies: AnomalyDetector,
@@ -35,7 +35,7 @@ class StatementService:
         self._transactions = transactions
         self._jobs = jobs
         self._builder = builder
-        self._behaviour = behaviour
+        self._profiler = profiler
         self._vectors = vectors
         self._analytics = analytics
         self._anomalies = anomalies
@@ -102,7 +102,7 @@ class StatementService:
     async def _profile_merchants(self, merchants: list[str]) -> None:
         for name in merchants:
             try:
-                await self._behaviour.profile_merchant_behavior(name)
+                await self._profiler.profile(name)
             except Exception:
                 logger.warning("Behavior profiling failed for '%s' - continuing.", name, exc_info=True)
 
@@ -149,7 +149,7 @@ statement_service = StatementService(
     transaction_repo,
     job_repo,
     transaction_builder,
-    behavior_engine,
+    merchant_profiler,
     vector_store,
     statement_analytics_engine,
     anomaly_detector,

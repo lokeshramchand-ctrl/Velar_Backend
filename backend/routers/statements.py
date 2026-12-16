@@ -119,12 +119,7 @@ async def upload_statement(
     raw_bytes = b"".join(chunks)
 
     try:
-        validate_pdf_upload(
-            raw_bytes,
-            content_type=file.content_type,
-            filename=filename,
-            max_size=settings.MAX_STATEMENT_PDF_BYTES,
-        )
+        validate_pdf_upload(raw_bytes, file.content_type)
     except PDFValidationError as e:
         logger.warning(f"PDF validation failed for user {current_user.id}: {str(e)}")
         raise HTTPException(
