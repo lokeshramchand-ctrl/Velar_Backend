@@ -46,9 +46,6 @@ class VelarApp extends ConsumerWidget {
   }
 }
 
-/// Points [AppColors] at the palette for the resolved theme brightness
-/// (Light, Dark, or the system's under Auto) and repaints the whole tree when
-/// it flips - screens read AppColors directly, so nothing else would rebuild.
 class _PaletteScope extends StatefulWidget {
   const _PaletteScope({required this.child});
   final Widget child;

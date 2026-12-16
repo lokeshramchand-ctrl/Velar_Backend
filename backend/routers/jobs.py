@@ -9,8 +9,6 @@ router = APIRouter(prefix="/jobs", tags=["Jobs"])
 
 @router.get("/{job_id}", response_model=JobResponse)
 async def get_job(job_id: str, current_user: User = Depends(get_current_user)):
-    """404s if the job doesn't exist *or* belongs to another user - same
-    ownership posture as GET /statements/{id}."""
     job = await job_repo.get_by_id(job_id)
     if job is None or job.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found")

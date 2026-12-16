@@ -14,10 +14,6 @@ VECTOR_DIM = 768
 
 
 class VectorStore:
-    """Milvus holds one embedding per merchant behaviour profile. Milvus is
-    optional by design: while it is unreachable every method degrades to
-    "nothing found" so statement processing and /v1/explain keep answering.
-    pymilvus is a blocking client, so every call is pushed to a worker thread."""
 
     def __init__(self, embedder: OllamaClient) -> None:
         self._embedder = embedder
@@ -58,8 +54,6 @@ class VectorStore:
         self.client.load_collection(COLLECTION)
 
     async def reconnect_until_connected(self, interval: float = 15.0) -> None:
-        """Background task: a Milvus that starts slower than the API must not
-        leave this process reporting "disconnected" until someone restarts it."""
         while not self.connected:
             await asyncio.sleep(interval)
             await asyncio.to_thread(self.connect, 1, 0)
@@ -70,7 +64,6 @@ class VectorStore:
         await asyncio.to_thread(self.client.upsert, COLLECTION, [row])
 
     async def similar_merchants(self, text: str, top_k: int = 3) -> list[str]:
-        """Merchant names whose behaviour profile is closest to `text`."""
         if not self.connected:
             return []
         try:

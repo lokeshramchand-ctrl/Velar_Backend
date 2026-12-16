@@ -14,9 +14,6 @@ import '../../../shared/widgets/sweep_progress_bar.dart';
 import 'upload_controller.dart';
 import 'upload_state.dart';
 
-/// Opens the file picker and shows the Uploading sheet, then routes to
-/// Analysing/Rejected as the upload resolves. Call from the Onboarding CTA
-/// or the Period switcher's "Add a statement" row.
 Future<void> startUploadFlow(BuildContext context, WidgetRef ref) async {
   ref.read(uploadControllerProvider.notifier).reset();
   await showVelarSheet<void>(
@@ -50,7 +47,6 @@ class _UploadingSheetBodyState extends ConsumerState<_UploadingSheetBody> {
     final state = ref.read(uploadControllerProvider);
     if (!mounted) return;
     if (state.stage == UploadStage.idle) {
-      // User dismissed the native file picker without choosing a file.
       Navigator.of(context).pop();
     }
   }

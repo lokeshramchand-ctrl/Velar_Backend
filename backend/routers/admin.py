@@ -14,10 +14,6 @@ from repositories.user_repository import user_repo
 
 logger = logging.getLogger(__name__)
 
-# Operator API, consumed only by the admin-dashboard BFF. Three gates stack:
-# the client API key (app.py), the separate admin key (below), and a JWT that
-# carries the "admin" scope. The per-route limits are wide because every admin
-# reaches this API through the BFF's single IP.
 router = APIRouter(prefix="/admin", tags=["Admin"], dependencies=[Depends(validate_admin_key)])
 
 AdminUser = Depends(require_scope("admin"))
@@ -42,14 +38,12 @@ async def _require_user(user_id: str) -> User:
 
 @router.get("/health")
 async def admin_health():
-    """Verifies the admin key is valid."""
     return {"status": "ok", "service": "admin-api"}
 
 
 @router.get("/overview")
 @limiter.limit("60/minute")
 async def get_overview(request: Request, admin: User = AdminUser):
-    """Landing-page KPIs, counted server-side instead of shipping collections."""
     total, active, admins, jobs_by_status, statements_by_status = await asyncio.gather(
         user_repo.count_all(),
         user_repo.count_active(),

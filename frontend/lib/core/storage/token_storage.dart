@@ -1,8 +1,5 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// Persists JWT access/refresh tokens. Never persists the X-Velar-API-Key
-/// (that's a build-time constant, see AppConfig) - only per-user session
-/// tokens live here.
 class TokenStorage {
   TokenStorage({FlutterSecureStorage? storage})
       : _storage = storage ??

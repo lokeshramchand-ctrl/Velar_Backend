@@ -1,7 +1,3 @@
-/// Hand-parsed, not freezed/json_serializable: POST /v1/explain always
-/// answers 200, but `result` has two incompatible shapes depending on
-/// whether grounded context was found (routers/rag.py), so this models
-/// that union directly instead of forcing one generated class to cover both.
 class ExplainOutcome {
   const ExplainOutcome.explained({
     required this.explanation,

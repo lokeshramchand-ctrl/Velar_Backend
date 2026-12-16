@@ -4,7 +4,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_typography.dart';
 
-/// Full/auto-width primary button - accent fill, accent-ink text, 54px tall.
 class PrimaryPillButton extends StatelessWidget {
   const PrimaryPillButton({
     super.key,
@@ -44,8 +43,6 @@ class PrimaryPillButton extends StatelessWidget {
   }
 }
 
-/// Ink splashes are off app-wide, so pressed and keyboard-focused states
-/// are drawn as a flat overlay instead.
 WidgetStateProperty<Color?> _pressOverlay(Color ink) => WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.pressed)) return ink.withValues(alpha: 0.14);
       if (states.contains(WidgetState.focused)) return ink.withValues(alpha: 0.12);
@@ -53,7 +50,6 @@ WidgetStateProperty<Color?> _pressOverlay(Color ink) => WidgetStateProperty.reso
       return null;
     });
 
-/// Outlined secondary button, 52px tall.
 class SecondaryPillButton extends StatelessWidget {
   const SecondaryPillButton({
     super.key,
@@ -87,7 +83,6 @@ class SecondaryPillButton extends StatelessWidget {
   }
 }
 
-/// No-container text link, e.g. "See transaction", "All 5 →".
 class TextActionLink extends StatelessWidget {
   const TextActionLink({super.key, required this.label, required this.onPressed, this.color});
 
@@ -97,7 +92,6 @@ class TextActionLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 44px tall hit area around a small text label.
     return InkWell(
       onTap: onPressed,
       borderRadius: BorderRadius.circular(AppRadius.chip),

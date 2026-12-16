@@ -30,10 +30,6 @@ class UserRepository:
         return User(**doc)
 
     async def create_user(self, email: str, hashed_password: str) -> User:
-        """Raises pymongo.errors.DuplicateKeyError if email is already taken -
-        the unique index on `users.email` (see database/mongo.py::ensure_indexes)
-        is the real race-safe guarantee; callers should still pre-check with
-        get_by_email() for the fast, non-racing common case."""
         now = datetime.now(UTC)
         doc = {
             "email": email,
@@ -47,7 +43,6 @@ class UserRepository:
         return User(**doc)
 
     async def update_user(self, user_id: str, updates: dict) -> User | None:
-        """Update user with arbitrary fields. Always updates updated_at timestamp."""
         updates["updated_at"] = datetime.now(UTC)
         try:
             oid = ObjectId(user_id)

@@ -45,16 +45,11 @@ router = APIRouter(prefix="/statements", tags=["Statements"])
 
 
 def _safe_filename(name: str) -> str:
-    """The client-supplied name is stored and shown back: keep only its last
-    path segment, drop control characters, and cap the length."""
     base = PurePosixPath(name.replace("\\", "/")).name
     return re.sub(r"[\x00-\x1f\x7f]", "", base)[:255] or "statement.pdf"
 
 
 async def _get_owned_statement(statement_id: str, current_user: User) -> Statement:
-    """404s if the statement doesn't exist *or* belongs to someone else -
-    deliberately not 403, so a caller can't tell the difference between "not
-    yours" and "doesn't exist" (the same posture GET /jobs/{id} uses)."""
     statement = await statement_repo.get_by_id(statement_id)
     if statement is None or statement.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Statement not found")
@@ -86,8 +81,6 @@ def _to_statement_response(statement: Statement) -> StatementResponse:
 
 
 def _inspect_statement_pdf(raw_bytes: bytes, password: str | None):
-    """Every synchronous PDF step the upload has to finish before it can
-    answer 202, bundled so it runs as one worker-thread call."""
     page_count, pdf_metadata = statement_parser.open_and_inspect(raw_bytes, password)
     full_text = statement_parser.extract_text(raw_bytes, password)
     statement_parser.validate_signature(full_text)
@@ -97,7 +90,6 @@ def _inspect_statement_pdf(raw_bytes: bytes, password: str | None):
 
 
 @router.post("/upload", response_model=StatementUploadResponse, status_code=status.HTTP_202_ACCEPTED)
-# Each upload costs PDF parsing plus an LLM insight call.
 @limiter.limit("10/minute;50/day")
 async def upload_statement(
     request: Request,
@@ -110,18 +102,10 @@ async def upload_statement(
     ),
     current_user: User = Depends(get_current_user),
 ):
-    """
-    Validates the upload is a supported Google Pay statement, then returns
-    immediately (202) with a job to poll - GET /jobs/{job_id} - while the
-    actual parsing/categorization/analytics/insights pipeline runs in the
-    background. The frontend should never block on this request.
-    """
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="File must be a PDF.")
 
     filename = _safe_filename(file.filename)
-    # Read in chunks and stop at the PDF limit: no second in-memory copy of an oversized upload
-    # (Starlette has already spooled the body to a temp file, capped by MAX_REQUEST_BODY_BYTES).
     limit = settings.MAX_STATEMENT_PDF_BYTES
     chunks, size = [], 0
     while chunk := await file.read(1024 * 1024):
@@ -149,9 +133,6 @@ async def upload_statement(
         ) from e
 
     try:
-        # pdfplumber is pure-Python and CPU-bound (seconds per statement, far
-        # longer on a busy host) - run it on a worker thread, or every other
-        # request to this single-process server stalls until it finishes.
         page_count, pdf_metadata, full_text, period_start, period_end, declared_sent, declared_received = (
             await asyncio.to_thread(_inspect_statement_pdf, raw_bytes, password)
         )
@@ -184,7 +165,6 @@ async def upload_statement(
         )
     )
     await statement_repo.set_job(statement.id, job.id)
-    # Runs after the 202 is sent, inside this process (see ARCHITECTURE.md for why not a task queue).
     background_tasks.add_task(statement_service.process_statement, statement.id, job.id, full_text)
 
     logger.info("Statement %s queued for processing (job %s).", statement.id, job.id)
@@ -224,11 +204,7 @@ async def get_statement(statement_id: str, current_user: User = Depends(get_curr
 
 @router.delete("/{statement_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_statement(statement_id: str, current_user: User = Depends(get_current_user)):
-    """Cascades to the statement's transactions, job history and stored PDF.
-    Leaves behavior_patterns and Milvus alone: that is a shared, cross-user
-    merchant knowledge base, not this statement's data."""
     statement = await _get_owned_statement(statement_id, current_user)
-    # No linked job means dispatch never started, so nothing can write to it: stay deletable.
     if statement.current_job_id and statement.processing_status in (StatementStatus.PENDING, StatementStatus.PROCESSING):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Statement is still processing")
 
@@ -307,8 +283,6 @@ def _require_completed(statement: Statement) -> None:
 
 @router.get("/{statement_id}/analytics", response_model=StatementAnalyticsResponse)
 async def get_statement_analytics(statement_id: str, current_user: User = Depends(get_current_user)):
-    """Reads the analytics computed once during job processing
-    (analytics/statement_analytics.py) - never recomputed per-request."""
     statement = await _get_owned_statement(statement_id, current_user)
     _require_completed(statement)
     return StatementAnalyticsResponse(statement_id=statement.id, **statement.analytics.model_dump())
@@ -316,8 +290,6 @@ async def get_statement_analytics(statement_id: str, current_user: User = Depend
 
 @router.get("/{statement_id}/insights", response_model=StatementInsightsResponse)
 async def get_statement_insights(statement_id: str, current_user: User = Depends(get_current_user)):
-    """Reads the insights generated once during job processing
-    (insights/statement_insights.py) - no LLM call happens on this request."""
     statement = await _get_owned_statement(statement_id, current_user)
     _require_completed(statement)
     return StatementInsightsResponse(statement_id=statement.id, insights=statement.insights)

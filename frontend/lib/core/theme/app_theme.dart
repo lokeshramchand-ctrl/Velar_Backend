@@ -13,7 +13,6 @@ abstract final class AppTheme {
   static ThemeData get light => _base(Brightness.light);
   static ThemeData get dark => _base(Brightness.dark);
 
-  /// Builds against [brightness]'s palette, then puts the active one back.
   static ThemeData _base(Brightness brightness) {
     final wasDark = AppColors.isDark;
     AppColors.useBrightness(brightness);

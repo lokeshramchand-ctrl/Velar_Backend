@@ -17,9 +17,6 @@ extension SignalKindFromSeverity on InsightSeverity {
       };
 }
 
-/// One insight in a hairline-divided list (no box): kind glyph + "Watch ·
-/// Category spike", the message, optional evidence and action. Used on
-/// Overview (preview) and Signals.
 class SignalCard extends StatelessWidget {
   const SignalCard({
     super.key,
@@ -41,7 +38,6 @@ class SignalCard extends StatelessWidget {
   final VoidCallback? onCta;
   final int entranceDelayMs;
 
-  /// Draws the hairline that separates this signal from the one above.
   final bool divider;
 
   (Color ink, String label, IconData icon) get _style => switch (kind) {
@@ -50,7 +46,6 @@ class SignalCard extends StatelessWidget {
         SignalKind.context => (AppColors.sky, 'Context', Icons.lightbulb_outline_rounded),
       };
 
-  /// Backend insight types arrive as `category_spike`; show "Category spike".
   static String humanize(String type) {
     final words = type.replaceAll(RegExp(r'[_\-]+'), ' ').trim().toLowerCase();
     return words.isEmpty ? '' : words[0].toUpperCase() + words.substring(1);

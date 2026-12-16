@@ -9,10 +9,6 @@ logger = logging.getLogger(__name__)
 
 
 class OllamaClient:
-    """The one place that talks to Ollama: host discovery, generation and
-    embeddings share a single connection pool. The host is resolved on first
-    use rather than at import, so an unreachable Ollama degrades the features
-    that need it instead of stopping the app from starting."""
 
     def __init__(self) -> None:
         self._host: str | None = None
@@ -48,7 +44,6 @@ class OllamaClient:
             return False
 
     async def generate_json(self, system: str, prompt: str, timeout: float = 30.0) -> str:
-        """Returns the raw JSON text the model produced (`format: json`)."""
         response = await self._http.post(
             f"{await self.host()}/api/generate",
             json={"model": settings.LLM_MODEL, "system": system, "prompt": prompt, "stream": False, "format": "json"},

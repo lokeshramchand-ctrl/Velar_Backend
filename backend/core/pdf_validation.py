@@ -8,7 +8,6 @@ PDF_SIGNATURE_OFFSET = 0
 GOOGLE_PAY_IDENTIFIER = "UPI Transaction ID"
 
 class PDFValidationError(Exception):
-    """Raised when PDF validation fails."""
     pass
 
 
@@ -20,11 +19,6 @@ class PDFValidationType(str, Enum):
 
 
 def validate_pdf_magic_bytes(data: bytes) -> bool:
-    """Validate PDF magic bytes (file signature).
-
-    PDFs must start with %PDF magic bytes at offset 0.
-    Returns True if valid, raises PDFValidationError if invalid.
-    """
     if len(data) < 4:
         raise PDFValidationError(
             f"PDF file too small ({len(data)} bytes). Minimum 4 bytes required for magic bytes check."
@@ -39,10 +33,6 @@ def validate_pdf_magic_bytes(data: bytes) -> bool:
 
 
 def validate_pdf_mime_type(content_type: str | None) -> bool:
-    """Validate PDF MIME type.
-
-    Accepts application/pdf, application/x-pdf.
-    """
     if not content_type:
         logger.warning("No Content-Type header provided for PDF validation")
         return False
@@ -57,10 +47,6 @@ def validate_pdf_mime_type(content_type: str | None) -> bool:
 
 
 def validate_google_pay_statement(data: bytes) -> bool:
-    """Verify PDF contains Google Pay statement indicators.
-
-    Looks for UPI Transaction ID marker to confirm it's a Google Pay statement.
-    """
     try:
         if GOOGLE_PAY_IDENTIFIER.encode() not in data:
             raise PDFValidationError(
@@ -73,12 +59,6 @@ def validate_google_pay_statement(data: bytes) -> bool:
 
 
 def validate_pdf_integrity(data: bytes) -> bool:
-    """Perform basic PDF integrity checks.
-
-    Checks for:
-    - Valid magic bytes
-    - Proper EOF marker or xref table
-    """
     validate_pdf_magic_bytes(data)
 
     if not (b"%%EOF" in data or b"xref" in data):
@@ -93,20 +73,6 @@ def validate_pdf_upload(
     filename: str | None = None,
     max_size: int = 10_000_000,
 ) -> dict[str, bool]:
-    """Comprehensive PDF validation before processing.
-
-    Args:
-        data: PDF file bytes
-        content_type: MIME type from Content-Type header
-        filename: Original filename
-        max_size: Maximum allowed file size in bytes
-
-    Returns:
-        Dict with validation results for each check
-
-    Raises:
-        PDFValidationError: If any validation fails
-    """
     results = {}
 
     if len(data) > max_size:

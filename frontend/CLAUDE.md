@@ -3,7 +3,7 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 Scoped to `frontend/` - the Flutter mobile client for the Velar backend (repo root `../`). See
-`docs/DESIGN_SPEC.md` for the full design spec and `docs/API_REFERENCE.md` for the backend
+`docs/API_REFERENCE.md` for the backend
 contract this app is built against.
 
 ## Commands

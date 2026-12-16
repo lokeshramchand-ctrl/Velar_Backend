@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_typography.dart';
 
-/// Small square-cornered tag, e.g. "UNUSUAL", "ANALYSING".
 class MicroBadge extends StatelessWidget {
   const MicroBadge({super.key, required this.label, required this.tint, required this.foreground});
 

@@ -8,11 +8,6 @@ from models.schemas import BehaviorPattern
 
 class BehaviorEngine:
     async def profile_merchant_behavior(self, merchant_name: str) -> BehaviorPattern:
-        """
-        Aggregates all historical entries for a specific merchant name
-        to isolate and model its underlying behavioral signature.
-        """
-        # Fetch all transactions matching this target entity
         cursor = db.transactions.find({"merchant": merchant_name})
         transactions = [doc async for doc in cursor]
 
@@ -22,12 +17,10 @@ class BehaviorEngine:
         amounts = [t["amount"] for t in transactions]
         timestamps = [t["timestamp"] for t in transactions]
 
-        # Compute sub-components
         temporal = temporal_extractor.extract_temporal_metrics(timestamps)
         stats = amount_extractor.extract_statistical_metrics(amounts)
         frequency_data = frequency_extractor.extract_frequency_metrics(timestamps)
         periodicity = periodicity_extractor.calculate_periodicity(timestamps)
-        # Combine into complete Behavior Pattern schema
         pattern = BehaviorPattern(
             merchant_name=merchant_name,
             avg_amount=stats["avg_amount"],
@@ -43,7 +36,6 @@ class BehaviorEngine:
             periodicity_score=periodicity["periodicity_score"]
         )
 
-        # Persist profile or update existing record
         await db.behavior_patterns.update_one(
             {"merchant_name": merchant_name},
             {"$set": pattern.model_dump(by_alias=True, exclude={"id"})},

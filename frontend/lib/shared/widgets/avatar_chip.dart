@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_typography.dart';
 
-/// Circular/squircle initials avatar. Used for the user's own avatar
-/// (gradient accent fill) and for merchant avatars (flat tint/ink pair).
 class AvatarChip extends StatelessWidget {
   const AvatarChip({
     super.key,

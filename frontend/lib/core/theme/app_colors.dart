@@ -2,9 +2,6 @@ import 'dart:ui';
 
 import 'oklch.dart';
 
-/// One palette per brightness. Every screen reads the active one through
-/// [AppColors], so the Theme setting (Light / Dark / Auto) recolours the
-/// whole app. Text colours are chosen to clear 4.5:1 on [bg] and [surface].
 class _Palette {
   _Palette.light()
       : bg = oklch(0.975, 0.004, 250),
@@ -84,36 +81,26 @@ abstract final class AppColors {
   static final _dark = _Palette.dark();
   static _Palette _p = _light;
 
-  /// Called by the app root whenever the resolved theme brightness changes,
-  /// before the tree under it is rebuilt.
   static void useBrightness(Brightness brightness) => _p = brightness == Brightness.dark ? _dark : _light;
   static bool get isDark => identical(_p, _dark);
 
-  /// Screen background.
   static Color get bg => _p.bg;
-  /// Cards, sheets, fields.
   static Color get surface => _p.surface;
-  /// Raised element on a surface: pills, icon buttons, insets.
   static Color get surface2 => _p.surface2;
-  /// Strongest neutral: selected segment, switch track, drag handle, bar track.
   static Color get surface3 => _p.surface3;
   static Color get hairline => _p.hairline;
   static Color get text => _p.text;
   static Color get textMuted => _p.textMuted;
   static Color get textFaint => _p.textFaint;
 
-  /// Brand, positive, "money kept", primary buttons, active states.
   static Color get accent => _p.accent;
-  /// Links, secondary bars, the Food category.
   static Color get accentDim => _p.accentDim;
-  /// Text and icons on an [accent] fill.
   static Color get accentInk => _p.accentInk;
   static Color get accentTint => _p.accentTint;
 
   static Color get violet => _p.violet;
   static Color get sky => _p.sky;
   static Color get amber => _p.amber;
-  /// Outflow, negative, error, destructive.
   static Color get rose => _p.rose;
   static Color get amberTint => _p.amberTint;
   static Color get roseTint => _p.roseTint;
@@ -126,14 +113,11 @@ abstract final class AppColors {
 
   static Color get skeletonBase => _p.skeletonBase;
   static Color get skeletonHighlight => _p.skeletonHighlight;
-  /// Analysing screen's radial glow centre.
   static Color get glow => _p.glow;
   static Color get scrimHeavy => _p.scrimHeavy;
   static Color get scrimMedium => _p.scrimMedium;
-  /// Base colour for [AppShadows]; alpha is applied there.
   static Color get shadow => _p.shadow;
 
-  /// Category name -> hue. Rose is reserved for uncategorized spend.
   static Color forCategory(String category) {
     switch (category.toLowerCase()) {
       case 'food':

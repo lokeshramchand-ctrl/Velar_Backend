@@ -1,6 +1,6 @@
 # Velar
 
-A financial analyst in your pocket - a Flutter mobile client for the Velar backend. Add a Google Pay statement PDF and Velar turns it into a period-based overview, ranked signals, recurring-payment detection, and a searchable transaction activity feed. See `docs/DESIGN_SPEC.md` for the full design spec and `docs/API_REFERENCE.md` for the backend contract this app is built against.
+A financial analyst in your pocket - a Flutter mobile client for the Velar backend. Add a Google Pay statement PDF and Velar turns it into a period-based overview, anomaly signals, and a searchable transaction activity feed. See `docs/API_REFERENCE.md` for the backend contract this app is built against.
 
 ## Prerequisites
 

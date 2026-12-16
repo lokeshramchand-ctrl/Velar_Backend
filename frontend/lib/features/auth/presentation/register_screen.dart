@@ -154,7 +154,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   InputDecoration _decoration(String hint) {
     return InputDecoration(
       hintText: hint,
-      // Fill, borders and padding come from AppTheme's inputDecorationTheme.
     );
   }
 }

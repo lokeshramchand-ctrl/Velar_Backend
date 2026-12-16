@@ -5,15 +5,12 @@ import '../../core/theme/motion.dart';
 
 import '../../core/theme/app_colors.dart';
 
-/// A shimmering placeholder block, matching the design's `vshimmer` sweep
-/// (1.4s linear infinite) used for loading avatars/text lines/rows.
 class SkeletonBox extends StatelessWidget {
   const SkeletonBox({super.key, required this.width, required this.height, this.radius = 10});
 
   final double width;
   final double height;
   final double radius;
-
 
   @override
   Widget build(BuildContext context) {
@@ -33,10 +30,8 @@ class SkeletonBox extends StatelessWidget {
   }
 }
 
-/// A skeleton transaction/list row: circular avatar + two text bars.
 class SkeletonListRow extends StatelessWidget {
   const SkeletonListRow({super.key});
-
 
   @override
   Widget build(BuildContext context) {

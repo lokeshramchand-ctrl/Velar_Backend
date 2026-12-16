@@ -4,9 +4,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_typography.dart';
 
-/// Filter pill: selected is filled with the text colour, unselected is an
-/// outlined surface. 40px tall inside a 44px hit area. [trailingIcon] marks
-/// pills that open a picker or toggle a sort.
 class ChoicePill extends StatelessWidget {
   const ChoicePill({super.key, required this.label, required this.selected, required this.onTap, this.trailingIcon});
 

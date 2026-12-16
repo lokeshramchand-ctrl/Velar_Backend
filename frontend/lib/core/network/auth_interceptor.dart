@@ -6,11 +6,6 @@ import 'package:flutter/foundation.dart';
 import '../config/app_config.dart';
 import '../storage/token_storage.dart';
 
-/// Attaches `X-Velar-API-Key` to every request and `Authorization: Bearer`
-/// once a session exists. On a 401, attempts exactly one token refresh
-/// (single-flight - concurrent 401s share the same refresh call) and
-/// retries the original request; if refresh itself fails, clears the
-/// session and calls [onSessionExpired] so the app can drop back to login.
 class AuthInterceptor extends Interceptor {
   AuthInterceptor({
     required String baseUrl,
@@ -18,7 +13,6 @@ class AuthInterceptor extends Interceptor {
     required this._onSessionExpired,
   })  : _refreshDio = Dio(BaseOptions(
           baseUrl: baseUrl,
-          // Single-flight refresh: one hung call would otherwise block every waiting request.
           connectTimeout: const Duration(seconds: 15),
           receiveTimeout: const Duration(seconds: 20),
         ))
@@ -28,8 +22,6 @@ class AuthInterceptor extends Interceptor {
   final Future<void> Function() _onSessionExpired;
   final Dio _refreshDio;
 
-  /// The Dio used for the refresh call and the retried request - exposed so
-  /// tests can swap in a fake adapter.
   @visibleForTesting
   Dio get refreshDio => _refreshDio;
 
@@ -58,8 +50,6 @@ class AuthInterceptor extends Interceptor {
 
     final refreshed = await _refreshTokens();
     if (refreshed == null) {
-      // Couldn't reach the server (offline, timeout, 5xx): the session may well
-      // still be valid, so keep the tokens and let the caller see the error.
       handler.next(err);
       return;
     }
@@ -82,9 +72,6 @@ class AuthInterceptor extends Interceptor {
     }
   }
 
-  /// Single-flight refresh: if a refresh is already underway, every caller
-  /// awaits the same result instead of racing the rotating refresh token
-  /// (the backend revokes it after first use).
   Future<bool?> _refreshTokens() {
     final inFlight = _refreshInFlight;
     if (inFlight != null) return inFlight.future;
@@ -97,8 +84,6 @@ class AuthInterceptor extends Interceptor {
     return completer.future;
   }
 
-  /// true = refreshed, false = the server rejected the refresh token (session
-  /// is over), null = inconclusive (network error / server trouble).
   Future<bool?> _doRefresh() async {
     final refreshToken = await _tokenStorage.readRefreshToken();
     if (refreshToken == null) return false;
@@ -113,7 +98,6 @@ class AuthInterceptor extends Interceptor {
       return true;
     } on DioException catch (e) {
       final status = e.response?.statusCode;
-      // Only a definitive rejection ends the session; 429/408/5xx/network are transient.
       return status == 400 || status == 401 || status == 403 ? false : null;
     }
   }

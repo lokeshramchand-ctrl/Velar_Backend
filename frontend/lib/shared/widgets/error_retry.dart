@@ -4,14 +4,11 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import 'app_buttons.dart';
 
-/// Centered error message + Retry CTA, used wherever an AsyncValue.error is
-/// rendered so a failed load is always recoverable without a full app reload.
 class ErrorRetry extends StatelessWidget {
   const ErrorRetry({super.key, required this.onRetry, this.message});
 
   final VoidCallback onRetry;
   final String? message;
-
 
   @override
   Widget build(BuildContext context) {

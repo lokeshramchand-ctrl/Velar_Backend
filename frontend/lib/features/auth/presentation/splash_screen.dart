@@ -11,9 +11,6 @@ class SplashScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Routing off of auth state happens in the router's redirect (see
-    // app_router.dart) - this screen is purely the loading visual while
-    // authControllerProvider resolves.
     final auth = ref.watch(authControllerProvider);
     final unreachable = !auth.isLoading && auth.hasError && !auth.hasValue;
 
@@ -23,8 +20,6 @@ class SplashScreen extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Wordmark only - the app's logo mark is deliberately not shown
-            // inside the app (it lives on the launcher icon alone).
             Text('Velar', style: AppTypography.wordmark.copyWith(color: AppColors.text)),
             const SizedBox(height: 28),
             if (unreachable) ...[
@@ -36,7 +31,6 @@ class SplashScreen extends ConsumerWidget {
                 onPressed: () => ref.invalidate(authControllerProvider),
               ),
               const SizedBox(height: 10),
-              // Otherwise a long outage leaves no way to switch accounts.
               SecondaryPillButton(
                 label: 'Sign out',
                 expand: false,

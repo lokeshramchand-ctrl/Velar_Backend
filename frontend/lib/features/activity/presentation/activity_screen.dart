@@ -107,7 +107,6 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                                 ],
                               ),
                             ),
-                            // A plain hairline-divided list - the day header groups it, no box needed.
                             for (final (i, txn) in group.transactions.indexed) ...[
                               if (i > 0) Divider(height: 1, indent: 56, color: AppColors.hairline),
                               VelarListRow(
@@ -167,9 +166,6 @@ class _StickyHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Narrowed to just the fields this header renders, so appending a page
-    // of transactions during infinite scroll (which changes `.transactions`
-    // but not these) doesn't rebuild the search field/filter chips.
     final headerState = ref.watch(
       activityControllerProvider.select(
         (async) => (

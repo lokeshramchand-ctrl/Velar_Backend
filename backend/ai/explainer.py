@@ -9,7 +9,6 @@ from models.schemas import BehaviorPattern
 
 logger = logging.getLogger(__name__)
 
-# A merchant this regular is a recurring payment, not a one-off.
 _RECURRING_SCORE = 0.85
 
 _SYSTEM_PROMPT = """
@@ -29,8 +28,6 @@ RULES:
 
 
 class ContextRetriever:
-    """Step 1 of grounding: semantic search in Milvus picks the merchants, then
-    their structured behaviour profiles are read from MongoDB."""
 
     def __init__(self, store: VectorStore) -> None:
         self._store = store
@@ -46,7 +43,6 @@ class ContextRetriever:
 
 
 def render_context(patterns: list[BehaviorPattern]) -> str:
-    """Retrieved profiles as strict XML; NO_CONTEXT when there is nothing to ground on."""
     if not patterns:
         return NO_CONTEXT
     return "\n".join(
@@ -62,8 +58,6 @@ def render_context(patterns: list[BehaviorPattern]) -> str:
 
 
 class DeterministicExplainer:
-    """The answer when the LLM is down or misbehaves: built only from the
-    retrieved numbers, so it is as grounded as the LLM path."""
 
     def explain(self, patterns: list[BehaviorPattern]) -> dict[str, Any]:
         top = patterns[0]
@@ -82,8 +76,6 @@ class DeterministicExplainer:
 
 
 class Explainer:
-    """POST /v1/explain: retrieve -> (refuse without context) -> LLM -> validated
-    answer, falling back to DeterministicExplainer on any LLM failure."""
 
     def __init__(
         self,
@@ -100,7 +92,6 @@ class Explainer:
     async def explain(self, transaction_text: str, question: str) -> dict[str, Any]:
         patterns = await self._retriever.fetch(transaction_text)
         context = render_context(patterns)
-        # The hallucination guarantee: no retrieved context, no LLM call.
         if context == NO_CONTEXT:
             return {"error": "No historical behavior found to explain this transaction."}
 

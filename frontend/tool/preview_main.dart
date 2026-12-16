@@ -1,10 +1,3 @@
-// Design preview: the real app with every API call answered by canned
-// sample data, so screens can be reviewed and screenshotted without a
-// device or a backend. Never shipped - run it with:
-//   flutter run -d chrome -t tool/preview_main.dart
-// URL flags: ?signedOut=1 starts at login, ?empty=1 starts with no periods,
-// ?theme=light|dark|system sets the stored Theme preference, ?go=/route opens a
-// screen once the app has started.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -45,13 +38,10 @@ void main() async {
       child: const _PhoneFrame(child: VelarApp()),
     ),
   );
-  // Cold starts always land on Overview; ?go= then navigates, for headless screenshots.
   final go = flags['go'];
   if (go != null) Future<void>.delayed(const Duration(seconds: 3), () => container.read(appRouterProvider).go(go));
 }
 
-/// Renders the app at a fixed phone viewport (390x844) scaled to fit the
-/// browser - a plain clipped rectangle, no drawn device chrome.
 class _PhoneFrame extends StatelessWidget {
   const _PhoneFrame({required this.child});
   final Widget child;

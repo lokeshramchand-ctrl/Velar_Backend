@@ -14,12 +14,6 @@ _SORTABLE_FIELDS = {"uploaded_at", "period_start", "period_end", "transaction_co
 
 
 def _bsonify_dates(value: Any) -> Any:
-    """MongoDB/BSON has no bare-date type - only datetime. Pydantic's `date`
-    fields (Statement.period_start/end, DailyTrendItem.date inside the
-    embedded analytics) need converting to midnight-UTC datetimes before an
-    insert/update, or pymongo raises InvalidDocument. Reading back needs no
-    inverse conversion: Pydantic v2 already coerces a datetime into a `date`
-    field automatically when the model is reconstructed."""
     if isinstance(value, datetime):
         return value
     if isinstance(value, date):
@@ -33,8 +27,6 @@ def _bsonify_dates(value: Any) -> Any:
 
 class StatementRepository:
     async def store_pdf(self, raw_bytes: bytes, filename: str) -> str:
-        """Retains the original upload via GridFS - reuses this app's
-        existing Mongo connection, no new storage infrastructure."""
         file_id = await db.gridfs_bucket.upload_from_stream(filename, raw_bytes)
         return str(file_id)
 
@@ -145,8 +137,6 @@ class StatementRepository:
         reconciliation_ok: bool | None,
         analytics: StatementAnalytics,
     ) -> None:
-        """Re-syncs a COMPLETED statement after a newer upload took over some
-        of its rows (insights are left as generated)."""
         await db.statements.update_one(
             {"_id": ObjectId(statement_id), "processing_status": StatementStatus.COMPLETED.value},
             {
@@ -173,7 +163,6 @@ class StatementRepository:
         )
 
     async def fail_unfinished(self, error_message: str) -> None:
-        """Startup sweep, paired with JobRepository.fail_unfinished."""
         await db.statements.update_many(
             {"processing_status": {"$in": [StatementStatus.PENDING.value, StatementStatus.PROCESSING.value]}},
             {
@@ -195,8 +184,6 @@ class StatementRepository:
         status_filter: StatementStatus | None = None,
         user_id_filter: str | None = None,
     ) -> tuple[list[Statement], int]:
-        """Admin-only, cross-user statement listing - routers/statements.py's
-        list_statements() is intentionally scoped to the caller instead."""
         query: dict = {}
         if status_filter is not None:
             query["processing_status"] = status_filter.value

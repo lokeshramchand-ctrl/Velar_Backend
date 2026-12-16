@@ -181,7 +181,6 @@ class _Header extends ConsumerWidget {
                     final previous = previousAsync.valueOrNull;
                     if (previous != null) {
                       final prevNet = previous.totalIncome - previous.totalSpend;
-                      // Arrow follows net flow itself; colour says whether that's good.
                       if (prevNet != 0) netChange = (net - prevNet) / prevNet.abs() * 100;
                     }
                     return Column(
@@ -418,13 +417,10 @@ class _ProcessingPlaceholder extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Follow the job while this is on screen: periodsProvider is a one-shot
-    // fetch, so without this the placeholder outlives the analysis itself.
     final jobId = period.currentJobId;
     if (jobId != null) {
       ref.listen(jobPollProvider(jobId), (previous, next) {
         final status = next.valueOrNull?.status;
-        // A poll that ended in an error (deadline, repeated failures) re-reads the period instead of spinning forever.
         if (status == JobStatus.completed || status == JobStatus.failed || next.hasError) ref.invalidate(periodsProvider);
       });
     }
@@ -453,8 +449,6 @@ class _ProcessingPlaceholder extends ConsumerWidget {
   }
 }
 
-/// Full-page skeleton matching Overview's header/signals/category layout,
-/// shown while the initial periods load is in flight.
 class _OverviewSkeleton extends StatelessWidget {
   const _OverviewSkeleton();
 

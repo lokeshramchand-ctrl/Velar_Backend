@@ -4,10 +4,6 @@ from statements.pdf_parser import ParsedTransaction
 
 
 class TransactionBuilder:
-    """Turns parsed statement rows into categorized Transactions. Money out
-    ("Paid to X") goes through the rule engine; money in ("Received from X")
-    is a person or a source like "Google Pay rewards", not a spending
-    category, so it is simply Income."""
 
     def __init__(self, rules: RuleEngine) -> None:
         self._rules = rules

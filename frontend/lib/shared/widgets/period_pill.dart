@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 
-/// Header period selector chip: dot + label + caret. Tapping opens the
-/// Period switcher sheet.
 class PeriodPill extends StatelessWidget {
   const PeriodPill({super.key, required this.label, required this.onTap});
 

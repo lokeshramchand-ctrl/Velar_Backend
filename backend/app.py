@@ -22,7 +22,6 @@ from database.mongo import db
 from routers import admin, auth, jobs, rag, statements, users
 from statements.statement_service import statement_service
 
-# INFO by default: at DEBUG pymongo logs full command payloads (amounts, merchants, user ids).
 logging.basicConfig(
     level=getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO),
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -34,11 +33,8 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     await db.connect(uri=settings.MONGODB_URI, db_name=settings.MONGODB_DB_NAME)
     await db.ensure_indexes()
-    # One process per database: anything still running belongs to a process that died.
     await statement_service.fail_interrupted_jobs()
 
-    # Milvus is optional. Connect off the loop, and keep retrying in the
-    # background if it is slower to start than the API.
     await asyncio.to_thread(vector_store.connect, 3, 2.0)
     reconnect = None
     if not vector_store.connected:
@@ -64,14 +60,12 @@ app = FastAPI(
 register_exception_handlers(app)
 setup_rate_limiting(app)
 
-# Last added = outermost: RequestID wraps everything, so even a request the
-# body-size limiter rejects gets a correlation id back.
 if settings.ENFORCE_HTTPS and settings.ENVIRONMENT != "development":
     app.add_middleware(HTTPSEnforcementMiddleware, enabled_for_environment=settings.ENVIRONMENT)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.MAX_REQUEST_BODY_BYTES)
 app.add_middleware(RequestIDMiddleware)
-if settings.CORS_ORIGINS:  # closed by default: no origins configured, no CORS middleware
+if settings.CORS_ORIGINS:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
@@ -80,15 +74,10 @@ if settings.CORS_ORIGINS:  # closed by default: no origins configured, no CORS m
         allow_headers=["*"],
     )
 
-# Every router sits behind the client API key. A JWT identifies the end user on
-# top of that, bound per handler with Depends(get_current_user). admin.router
-# adds the separate admin key itself, so the client key never opens an operator route.
 for router in (auth.router, users.router, statements.router, jobs.router, rag.router, admin.router):
     app.include_router(router, dependencies=[Depends(validate_api_key)])
 
 
-# Health. /live and /ready are unauthenticated by orchestrator convention and
-# never return exception text, only a coarse status.
 async def _dependency_status() -> dict[str, str]:
     try:
         await db.client.admin.command("ping")
@@ -110,7 +99,6 @@ async def liveness():
 
 @app.get("/ready", tags=["System"])
 async def readiness():
-    """Only MongoDB gates readiness; Milvus and Ollama degrade features, not the app."""
     try:
         await db.client.admin.command("ping")
         ready = True

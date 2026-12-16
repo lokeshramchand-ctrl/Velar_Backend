@@ -8,8 +8,6 @@ import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/theme/motion.dart';
 
-/// A ranked category row: icon tile, name + amount, a bar sized relative to
-/// the largest category, then share of spending and the optional trend.
 class CategoryBarRow extends StatelessWidget {
   const CategoryBarRow({
     super.key,
@@ -25,7 +23,7 @@ class CategoryBarRow extends StatelessWidget {
   final String name;
   final String amountLabel;
   final int percentOfTotal;
-  final double relativeWidthFraction; // 0-1, relative to the largest category
+  final double relativeWidthFraction;
   final Color color;
   final String? trendCaption;
   final VoidCallback? onTap;

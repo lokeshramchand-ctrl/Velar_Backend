@@ -6,10 +6,6 @@ import '../storage/token_storage.dart';
 import 'api_exception.dart';
 import 'auth_interceptor.dart';
 
-/// Thin wrapper around a configured [Dio] instance. Every repository takes
-/// an [ApiClient] and calls [get]/[post]/etc., which map any [DioException]
-/// to a typed [ApiException] (see api_exception.dart) so UI code never
-/// touches Dio directly.
 class ApiClient {
   ApiClient({
     required String baseUrl,
@@ -52,9 +48,6 @@ class ApiClient {
             data: formData,
             onSendProgress: onSendProgress,
             cancelToken: cancelToken,
-            // The backend reads and validates the whole PDF before it answers
-            // 202, and was measured taking ~30s on a 6-month statement - well
-            // past the 20s default, which failed uploads that had succeeded.
             options: Options(receiveTimeout: const Duration(minutes: 2)),
           ));
 

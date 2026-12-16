@@ -21,8 +21,6 @@ class StatementsRepository {
     final formData = FormData.fromMap({
       'file': await MultipartFile.fromFile(filePath, filename: filename),
       if (password != null && password.isNotEmpty) 'password': password,
-      // Profile > "Keep original PDFs". Off: the backend keeps only the
-      // extracted transactions, never the file itself.
     });
     final response = await _apiClient.upload<Map<String, dynamic>>(
       '/statements/upload',
@@ -98,9 +96,6 @@ class StatementsRepository {
     final response = await _apiClient.get<Map<String, dynamic>>('/statements/$statementId/insights');
     return StatementInsightsResponse.fromJson(response.data!);
   }
-
-  /// Fire-and-forget: the backend's first_viewed_at is set only on the first
-  /// call, so the caller doesn't need to track whether it already fired.
 
   String _dateOnly(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';

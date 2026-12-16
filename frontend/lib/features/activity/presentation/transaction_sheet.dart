@@ -167,9 +167,6 @@ class _TransactionSheetBodyState extends ConsumerState<_TransactionSheetBody> {
   }
 }
 
-/// Free-text description POST /v1/explain grounds its retrieval on
-/// (routers/rag.py's `transaction_text` field) - not a transaction id, since
-/// the endpoint has no per-user scoping and works purely from the text.
 String _explainTransactionText(Transaction txn) {
   final amount = formatCurrency(txn.amount.abs());
   final when = formatFullTimestamp(txn.timestamp);
@@ -181,11 +178,6 @@ String _explainTransactionText(Transaction txn) {
   return 'Paid $amount to $merchant on $when, categorized as $category.';
 }
 
-/// A deeper, grounded explanation on top of "Why this category" - fetched
-/// on demand (never auto, see explain_repository.dart) since it costs a
-/// rate-limited LLM call. Deliberately a separate, additive panel rather
-/// than replacing "Why this category": that card is already shipped and
-/// instant; this one is richer but slower and can come back empty.
 class _ExplainPanel extends StatelessWidget {
   const _ExplainPanel({required this.loading, required this.outcome, required this.onRequest});
 
@@ -234,9 +226,6 @@ class _ExplainPanel extends StatelessWidget {
   }
 }
 
-/// The "Why this category" card's label and sentence, chosen from how the
-/// backend actually decided the category (Transaction.categorizationConfidence)
-/// so the card never claims more certainty than there was.
 ({String label, String body}) _categoryExplanation(Transaction txn) {
   final category = txn.category ?? 'Uncategorized';
   final payee = txn.merchant ?? 'this payee';

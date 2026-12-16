@@ -1,16 +1,12 @@
 from database.mongo import db
 from models.schemas import InsightItem, InsightSeverity, TransactionType
 
-_Z_SCORE_THRESHOLD = 3.0  # the 3-sigma rule
+_Z_SCORE_THRESHOLD = 3.0
 
 
 class AnomalyDetector:
-    """Flags payments far outside a merchant's learned spending baseline."""
 
     async def flag_statement(self, user_id: str, statement_id: str) -> list[InsightItem]:
-        """One WARNING per debit in this statement that sits more than three
-        standard deviations from its merchant's mean. Needs a baseline: a
-        merchant with no profile or zero variance is skipped, never flagged."""
         debits = [
             t async for t in db.transactions.find(
                 {"user_id": user_id, "statement_id": statement_id, "transaction_type": TransactionType.DEBIT.value}

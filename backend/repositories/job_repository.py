@@ -29,8 +29,6 @@ class JobRepository:
         return Job(**doc)
 
     async def claim_and_mark_running(self, job_id: str, stage: str) -> bool:
-        """Atomic claim: only transitions QUEUED -> RUNNING, and only the caller
-        that performs the transition gets True, so a job can never run twice."""
         result = await db.jobs.update_one(
             {"_id": ObjectId(job_id), "status": JobStatus.QUEUED.value},
             {"$set": {"status": JobStatus.RUNNING.value, "stage": stage, "started_at": datetime.now(UTC)}},
@@ -69,8 +67,6 @@ class JobRepository:
         )
 
     async def fail_unfinished(self, error_message: str) -> None:
-        """Startup sweep. Processing runs inside the API process, so a job still
-        QUEUED/RUNNING when a new process boots was held by one that died."""
         await db.jobs.update_many(
             {"status": {"$in": [JobStatus.QUEUED.value, JobStatus.RUNNING.value]}},
             {
@@ -92,8 +88,6 @@ class JobRepository:
         page_size: int,
         status_filter: JobStatus | None = None,
     ) -> tuple[list[Job], int]:
-        """Admin-only, cross-user job listing - routers/jobs.py's GET
-        /jobs/{id} is intentionally ownership-scoped instead."""
         query: dict = {}
         if status_filter is not None:
             query["status"] = status_filter.value

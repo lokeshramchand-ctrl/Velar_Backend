@@ -8,19 +8,11 @@ from core.rate_limiter import limiter
 
 logger = logging.getLogger(__name__)
 
-# One logger name for every security-relevant event, so log shipping/alerting
-# can filter on it: auth attempts, denials, rate limiting, server errors.
 security_logger = logging.getLogger("velar.security")
 _SUSPICIOUS_IP_LIMIT = parse_limit(settings.SUSPICIOUS_IP_DENIAL_LIMIT)
 
 
 def get_client_ip(request: Request) -> str:
-    """The connecting client's IP. Never read X-Forwarded-For here - any
-    client can forge it. Uvicorn rewrites request.client from that header
-    only when the connection comes from a proxy listed in
-    FORWARDED_ALLOW_IPS (see docker-compose_production.yaml), which is the
-    one place that trust decision belongs; slowapi's rate-limit key
-    (request.client.host) relies on the same setting."""
     if request.client:
         return request.client.host
 
@@ -28,16 +20,10 @@ def get_client_ip(request: Request) -> str:
 
 
 def get_user_agent(request: Request) -> str | None:
-    """Extract user agent from request headers."""
     return request.headers.get("user-agent")
 
 
 def get_device_fingerprint(request: Request) -> str | None:
-    """Generate a device fingerprint from request headers.
-
-    Creates a hash of user agent, accept-language, and accept-encoding
-    to identify likely device/browser combinations.
-    """
     try:
         components = [
             request.headers.get("user-agent", ""),
@@ -54,7 +40,6 @@ def get_device_fingerprint(request: Request) -> str | None:
 
 
 class RequestContextData:
-    """Encapsulates security-relevant request context."""
 
     def __init__(self, request: Request):
         self.ip_address = get_client_ip(request)
@@ -63,7 +48,6 @@ class RequestContextData:
         self.request_id = request.scope.get("state", {}).get("request_id", "unknown")
 
     def to_dict(self) -> dict:
-        """Convert to dictionary for logging."""
         return {
             "ip_address": self.ip_address,
             "user_agent": self.user_agent,
@@ -73,7 +57,6 @@ class RequestContextData:
 
 
 def security_event(request: Request, event: str, level: int = logging.INFO, **fields) -> None:
-    """One greppable key=value line: event, client ip, method, path, request id, extras."""
     extra = " ".join(f"{k}={v}" for k, v in fields.items() if v is not None)
     security_logger.log(
         level,
@@ -88,15 +71,12 @@ def security_event(request: Request, event: str, level: int = logging.INFO, **fi
 
 
 def note_denial(request: Request, status_code: int) -> None:
-    """Logs a 401/403/429 and raises one `suspicious_ip` alert per window when
-    a single IP racks up SUSPICIOUS_IP_DENIAL_LIMIT of them (credential
-    stuffing, token guessing, scraping past the rate limits)."""
     security_event(request, "denied", logging.WARNING, status=status_code)
     ip = get_client_ip(request)
     try:
         within = limiter.limiter.hit(_SUSPICIOUS_IP_LIMIT, "denials", ip)
         remaining = limiter.limiter.get_window_stats(_SUSPICIOUS_IP_LIMIT, "denials", ip).remaining
-    except Exception:  # counter storage down must not turn a 401 into a 500
+    except Exception:
         logger.exception("Could not count denial for %s", ip)
         return
     if within and remaining == 0:

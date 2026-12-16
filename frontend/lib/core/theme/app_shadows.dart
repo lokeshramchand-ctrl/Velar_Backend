@@ -2,8 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import 'app_colors.dart';
 
-/// Shadows are tinted with the palette's shadow hue and come from one light
-/// source (above). Dark mode uses hairlines instead, so every set is empty there.
 abstract final class AppShadows {
   static List<BoxShadow> _ifLight(List<BoxShadow> shadows) => AppColors.isDark ? const [] : shadows;
 

@@ -1,11 +1,5 @@
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 
-/// In-memory [FlutterSecureStoragePlatform] for tests. `flutter_secure_storage`
-/// talks to a real OS keychain/keystore via a platform channel, which
-/// `flutter test` has nothing behind - installing this as
-/// [FlutterSecureStoragePlatform.instance] lets [TokenStorage] (which
-/// constructs a real `FlutterSecureStorage()` under the hood) run unmodified
-/// against a plain map instead.
 class FakeSecureStoragePlatform extends FlutterSecureStoragePlatform {
   final Map<String, String> _store = {};
 

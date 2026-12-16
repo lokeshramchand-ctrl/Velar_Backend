@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 
-/// Settings-style row: title (+ optional sub-label) with a trailing switch,
-/// matching the design's 38x22 pill toggle (accent when ON, ink700 when OFF).
 class ToggleRow extends StatelessWidget {
   const ToggleRow({super.key, required this.title, this.subtitle, required this.value, required this.onChanged});
 
@@ -44,7 +42,6 @@ class ToggleRow extends StatelessWidget {
   }
 }
 
-/// "Light / Dark / Auto" style 3-way pill segmented control.
 class VelarSegmentedControl<T> extends StatelessWidget {
   const VelarSegmentedControl({super.key, required this.options, required this.value, required this.onChanged});
 

@@ -5,8 +5,6 @@ import '../../core/theme/app_shadows.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 
-/// Shows [child] as a modal bottom sheet: 28px top corners, drag handle,
-/// surface colour, opened on the root navigator so it covers the tab bar.
 Future<T?> showVelarSheet<T>(
   BuildContext context, {
   required Widget child,
@@ -15,7 +13,6 @@ Future<T?> showVelarSheet<T>(
 }) {
   return showModalBottomSheet<T>(
     context: context,
-    // Above the tab bar, not under it.
     useRootNavigator: true,
     isScrollControlled: isScrollControlled,
     backgroundColor: Colors.transparent,
@@ -28,7 +25,6 @@ class VelarSheetChrome extends StatelessWidget {
   const VelarSheetChrome({super.key, required this.child});
 
   final Widget child;
-
 
   @override
   Widget build(BuildContext context) {

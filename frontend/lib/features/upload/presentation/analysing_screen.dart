@@ -30,7 +30,6 @@ class _AnalysingScreenState extends ConsumerState<AnalysingScreen> {
     'Writing your signals',
   ];
 
-
   @override
   Widget build(BuildContext context) {
     final jobAsync = ref.watch(jobPollProvider(widget.jobId));

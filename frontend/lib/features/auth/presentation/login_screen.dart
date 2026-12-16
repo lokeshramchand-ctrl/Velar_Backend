@@ -50,9 +50,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider);
-    // Signed in but still on this screen means the router is waiting for the
-    // user's periods to pick Overview vs onboarding - keep the button busy
-    // through that too, or the form looks idle after a successful sign-in.
     final loadingPeriods = authState.valueOrNull is AuthAuthenticated && ref.watch(periodsProvider).isLoading;
     final isLoading = authState.isLoading || loadingPeriods;
 
@@ -137,7 +134,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   InputDecoration _fieldDecoration(String hint) {
     return InputDecoration(
       hintText: hint,
-      // Fill, borders and padding come from AppTheme's inputDecorationTheme.
     );
   }
 }
@@ -152,11 +148,3 @@ class _FieldLabel extends StatelessWidget {
   }
 }
 
-/// The version line at the foot of the login screen, and the thing you tap
-/// five times to reveal Developer settings - the same affordance Android
-/// uses for its own Developer options.
-///
-/// Deliberately shows the version rather than the wordmark: test/widget_test.dart
-/// asserts that exactly one widget renders the text "Velar" on first frame,
-/// and a wordmark here would satisfy that finder from the login screen and
-/// mask what it is actually checking.

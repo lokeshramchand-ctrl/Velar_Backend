@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 
-/// Section title ("Where it went") with an optional trailing action or note.
 class SectionHeader extends StatelessWidget {
   const SectionHeader({super.key, required this.label, this.labelColor, this.trailing});
 

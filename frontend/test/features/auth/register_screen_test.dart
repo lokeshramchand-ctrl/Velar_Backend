@@ -29,7 +29,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  final fields = find.byType(TextFormField); // [0] email, [1] password, [2] confirm
+  final fields = find.byType(TextFormField);
 
   testWidgets('rejects a password under 8 characters', (tester) async {
     await pumpRegister(tester);

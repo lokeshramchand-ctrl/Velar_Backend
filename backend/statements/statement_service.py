@@ -19,13 +19,6 @@ logger = logging.getLogger(__name__)
 
 
 class StatementService:
-    """The processing pipeline, run as a FastAPI BackgroundTask after
-    POST /statements/upload has returned 202. PDF validation already happened
-    in the upload handler, so by here the text is known-good and the only
-    failures are internal ones. There is no request to answer, so a failure is
-    written onto the Job and Statement documents (generic message persisted,
-    full detail logged) - which is what the polling contract GET /jobs/{id} is for.
-    """
 
     def __init__(
         self,
@@ -60,7 +53,6 @@ class StatementService:
                 return
             await self._statements.mark_processing(statement_id)
 
-            # CPU-bound, so off the event loop: the server stays responsive meanwhile.
             records = await asyncio.to_thread(statement_parser.parse_transactions, full_text)
             await self._jobs.update_progress(job_id, "categorizing", 20)
             transactions = await asyncio.to_thread(
@@ -68,8 +60,6 @@ class StatementService:
             )
 
             await self._jobs.update_progress(job_id, "persisting_transactions", 40)
-            # Re-uploads and overlaps move shared rows to this (newest) statement;
-            # the statements that lose them are refreshed afterwards so their numbers stay true.
             prior_owners = await self._transactions.prior_owner_statement_ids(transactions, statement_id)
             await self._transactions.bulk_upsert(transactions)
 
@@ -107,7 +97,6 @@ class StatementService:
             message = "Statement processing failed due to an internal error."
             await self._statements.mark_failed(statement_id, message)
             await self._jobs.mark_failed(job_id, message)
-            # Rows this attempt already took over left their old owners.
             await self._refresh_prior_owners(prior_owners)
 
     async def _profile_merchants(self, merchants: list[str]) -> None:
@@ -118,9 +107,6 @@ class StatementService:
                 logger.warning("Behavior profiling failed for '%s' - continuing.", name, exc_info=True)
 
     async def _embed_merchants(self, merchants: list[str]) -> None:
-        """A Milvus/Ollama outage degrades a statement to "completed without
-        AI enrichment" instead of failing it: transactions and analytics are
-        the core value and need neither."""
         if not self._vectors.connected:
             logger.warning("Milvus not connected - skipping embedding sync.")
             return
@@ -135,7 +121,6 @@ class StatementService:
                 logger.warning("Embedding sync failed for '%s' - continuing.", name, exc_info=True)
 
     async def _refresh_prior_owners(self, statement_ids: list[str]) -> None:
-        """Best effort: a failure here must not fail the upload that triggered it."""
         for statement_id in statement_ids:
             try:
                 statement = await self._statements.get_by_id(statement_id)
@@ -154,7 +139,6 @@ class StatementService:
                 logger.exception("Could not refresh statement %s after a newer upload took some of its rows.", statement_id)
 
     async def fail_interrupted_jobs(self) -> None:
-        """Startup sweep: anything unfinished belonged to a process that died."""
         message = "Processing was interrupted by a server restart."
         await self._jobs.fail_unfinished(message)
         await self._statements.fail_unfinished(message)

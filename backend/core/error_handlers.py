@@ -12,21 +12,10 @@ logger = logging.getLogger(__name__)
 
 
 def _request_id(request: Request) -> str:
-    # Prefer the value RequestIDMiddleware attached to ASGI scope state; fall
-    # back to the contextvar for code paths that don't have a Request handy.
     return request.scope.get("state", {}).get("request_id") or request_id_ctx.get()
 
 
 def register_exception_handlers(app: FastAPI) -> None:
-    """
-    Centralizes error handling so every error response - expected (404/403) or
-    unexpected (an unhandled exception deep in a service) - comes back as the
-    same JSON envelope, and so that unhandled exceptions never leak internal
-    detail (stack traces, exception messages, file paths, connection strings)
-    to the client. Full detail is always logged server-side, tagged with the
-    same request id the client receives, so an on-call engineer can correlate
-    a client-reported failure with the real server-side log line.
-    """
 
     @app.exception_handler(StarletteHTTPException)
     async def http_exception_handler(request: Request, exc: StarletteHTTPException):
@@ -44,8 +33,6 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def validation_exception_handler(request: Request, exc: RequestValidationError):
         request_id = _request_id(request)
-        # Pydantic error objects aren't JSON-serializable as-is (may contain
-        # exception instances in "ctx") - reduce to plain, safe primitives only.
         errors = [
             {"loc": err.get("loc"), "msg": err.get("msg"), "type": err.get("type")}
             for err in exc.errors()

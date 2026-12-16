@@ -2,9 +2,6 @@ from fastapi import Query
 
 
 class PaginationParams:
-    """Shared page/page_size query params - one convention, defined once,
-    for every list endpoint (GET /statements, GET /statements/{id}/transactions)
-    instead of duplicating page-math per router."""
 
     def __init__(
         self,
@@ -20,7 +17,6 @@ class PaginationParams:
 
 
 def resolve_sort_order(sort_order: str) -> int:
-    """'asc' -> 1, anything else (including the default 'desc') -> -1."""
     return 1 if sort_order.lower() == "asc" else -1
 
 

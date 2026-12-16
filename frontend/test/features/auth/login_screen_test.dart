@@ -21,14 +21,9 @@ void main() {
         child: MaterialApp(home: LoginScreen()),
       ),
     );
-    // Let AuthController.build()'s hasSession() check settle before asserting
-    // on the form - it's what the FakeSecureStoragePlatform above unblocks.
     await tester.pumpAndSettle();
   }
 
-  // A field's client-side validator only runs (and shows its error text)
-  // once the Form has been submitted at least once - Flutter's default
-  // AutovalidateMode is `disabled`.
   Future<void> tapSignIn(WidgetTester tester) async {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Sign in').hitTestable());
     await tester.pumpAndSettle();
@@ -65,10 +60,6 @@ void main() {
   });
 
   testWidgets('never reaches the loading state for an invalid form', (tester) async {
-    // _submit() returns immediately when validate() fails, before touching
-    // authControllerProvider - the real ApiClient behind the screen has no
-    // fake adapter here, so a login attempt reaching the network would hang
-    // pumpAndSettle on a live socket instead of the app itself timing out.
     await pumpLogin(tester);
 
     await tester.enterText(find.byType(TextFormField).first, '');

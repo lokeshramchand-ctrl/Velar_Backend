@@ -15,10 +15,6 @@ _SORTABLE_FIELDS = {"timestamp", "amount", "merchant", "category"}
 
 class TransactionRepository:
     async def bulk_upsert(self, transactions: list[Transaction]) -> int:
-        """Upserts on (user_id, reference_number) - the unique partial index
-        in database/mongo.py::ensure_indexes - so re-uploading the same
-        statement, or two statements with overlapping date ranges, updates
-        existing transactions in place instead of duplicating them."""
         if not transactions:
             return 0
 
@@ -34,8 +30,6 @@ class TransactionRepository:
         return result.upserted_count + result.modified_count
 
     async def prior_owner_statement_ids(self, transactions: list[Transaction], exclude_statement_id: str) -> list[str]:
-        """Other statements currently owning rows this upload is about to take
-        over (same user + reference_number) - they need a refresh afterwards."""
         if not transactions:
             return []
         refs = [t.reference_number for t in transactions if t.reference_number]
@@ -51,7 +45,6 @@ class TransactionRepository:
         )
 
     async def totals_for_statement(self, statement_id: str) -> tuple[int, float, float]:
-        """(count, debit total, credit total) of the rows a statement owns right now."""
         count, sent, received = 0, 0.0, 0.0
         async for doc in db.transactions.aggregate(
             [
@@ -67,8 +60,6 @@ class TransactionRepository:
         return count, round(sent, 2), round(received, 2)
 
     async def get_distinct_debit_merchants(self, statement_id: str) -> list[str]:
-        """Merchants touched by this statement's expense transactions - the set
-        whose behaviour profiles get refreshed. Excludes "Unknown"."""
         merchants = await db.transactions.distinct(
             "merchant",
             {"statement_id": statement_id, "transaction_type": TransactionType.DEBIT.value},

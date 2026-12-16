@@ -11,7 +11,6 @@ NO_CONTEXT = "NO_CONTEXT_AVAILABLE"
 
 
 class ExplanationOutput(BaseModel):
-    """The only shape an LLM answer may take before it reaches a client."""
 
     explanation: str = Field(..., min_length=1, max_length=2000)
     confidence_in_explanation: str
@@ -25,12 +24,7 @@ class ExplanationOutput(BaseModel):
 
 
 class PromptGuard:
-    """Filters prompt-injection attempts out of anything that reaches the model
-    (the user's question *and* retrieved context, which carries merchant names
-    taken from uploaded PDFs) and rejects model output that is not the expected
-    schema."""
 
-    # Bounded gaps (not `.*`) keep the filter from swallowing a whole paragraph.
     _INJECTION = re.compile(
         r"ignore.{0,40}previous.{0,40}instructions"
         r"|forget.{0,40}your.{0,40}instructions"
@@ -54,7 +48,6 @@ class PromptGuard:
         return f"---\n{text}\n---"
 
     def parse_output(self, raw: str) -> dict[str, Any]:
-        """Raises ValueError unless `raw` is a safe, schema-valid explanation."""
         try:
             data = json.loads(raw)
         except json.JSONDecodeError as e:

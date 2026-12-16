@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 
-/// Glyph for a backend category, so a category is never told apart by hue alone.
 IconData categoryIcon(String category) => switch (category.toLowerCase()) {
       'food' => Icons.restaurant_rounded,
       'travel' => Icons.directions_car_rounded,
@@ -19,7 +18,6 @@ IconData categoryIcon(String category) => switch (category.toLowerCase()) {
       _ => Icons.help_outline_rounded,
     };
 
-/// Rounded-square tile with the category's glyph on a soft tint of its hue.
 class CategoryIconTile extends StatelessWidget {
   const CategoryIconTile({super.key, required this.category, this.size = 40});
 

@@ -7,18 +7,10 @@ from fastapi.responses import JSONResponse
 
 logger = logging.getLogger(__name__)
 
-# Bound per-request so log records can include the request id without threading
-# it through every function signature.
 request_id_ctx: ContextVar[str] = ContextVar("request_id", default="-")
 
 
 class RequestIDMiddleware:
-    """
-    Pure ASGI middleware: assigns a request id (reusing an inbound X-Request-ID
-    if the caller/proxy already set one), exposes it via request.state and a
-    contextvar for logging, and echoes it back as a response header so a client
-    or on-call engineer can correlate a specific failure with server-side logs.
-    """
 
     def __init__(self, app):
         self.app = app
@@ -47,19 +39,6 @@ class RequestIDMiddleware:
 
 
 class SecurityHeadersMiddleware:
-    """
-    Adds defensive response headers for API security. Includes:
-    - X-Content-Type-Options: nosniff (prevent MIME sniffing)
-    - X-Frame-Options: DENY (prevent clickjacking)
-    - Referrer-Policy: no-referrer (privacy)
-    - Permissions-Policy: restrict dangerous APIs
-    - Cross-Origin-Resource-Policy: same-origin (CORP)
-    - Strict-Transport-Security: HSTS for HTTPS enforcement
-    - X-XSS-Protection: deprecated but included for defense-in-depth
-    - Cache-Control: no-store for sensitive responses
-
-    Additional HSTS/CSP at TLS-terminating proxy level is recommended.
-    """
 
     def __init__(self, app):
         self.app = app
@@ -88,15 +67,6 @@ class SecurityHeadersMiddleware:
 
 
 class BodySizeLimitMiddleware:
-    """
-    Rejects oversized request bodies before they're ever fully read into memory
-    (CWE-400 uncontrolled resource consumption). Two layers, since Content-Length
-    can be omitted entirely (chunked transfer-encoding):
-      1. Immediate rejection if a declared Content-Length exceeds the limit.
-      2. A running byte counter on the actual ASGI receive channel that aborts
-         the request the moment more than max_bytes has actually been streamed,
-         even if no Content-Length header was sent at all.
-    """
 
     def __init__(self, app, max_bytes: int):
         self.app = app
@@ -136,14 +106,6 @@ class BodySizeLimitMiddleware:
 
 
 class HTTPSEnforcementMiddleware:
-    """
-    Enforces HTTPS in production environments by:
-    1. Rejecting non-HTTPS requests (except health checks and metrics)
-    2. Trusting X-Forwarded-Proto only through uvicorn, which applies it to
-       scope["scheme"] solely for peers in FORWARDED_ALLOW_IPS - reading the
-       header here would let any direct HTTP client claim "https"
-    3. Allowing HTTP for local development (localhost/127.0.0.1)
-    """
 
     def __init__(self, app, enabled_for_environment: str = "production"):
         self.app = app

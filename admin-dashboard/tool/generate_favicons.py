@@ -1,26 +1,3 @@
-"""Regenerate the admin-dashboard's favicons from ../assets/Frame.png.
-
-    pip install pillow
-    python admin-dashboard/tool/generate_favicons.py        # run from the repo root
-
-Frame.png is a flat mark exported on a solid black canvas (no real alpha) - the
-near-black background is keyed out to transparency, then flattened onto
-BACKGROUND (the same #0D0F15 ink used for the Flutter launcher icon, see
-../frontend/tool/generate_app_icons.py) so the mark reads the same way across
-both deployables.
-
-Writes:
-* src/app/favicon.ico     - multi-resolution (16/32/48), Next.js's App Router
-                             auto-serves this at /favicon.ico.
-* src/app/icon.png        - Next.js App Router auto-icon convention (512px).
-* src/app/apple-icon.png  - Next.js App Router auto Apple touch icon (180px).
-* public/favicon-16x16.png, favicon-32x32.png, apple-touch-icon.png,
-  android-chrome-192x192.png, android-chrome-512x512.png, site.webmanifest
-                             - the conventional static favicon set, for any
-                               consumer that looks for explicit <link> tags
-                               or a web manifest instead of the app-router
-                               auto-detected files above.
-"""
 
 import json
 import os
@@ -32,8 +9,8 @@ SOURCE = os.path.join(REPO_ROOT, "assets", "Frame.png")
 APP_DIR = os.path.join(REPO_ROOT, "admin-dashboard", "src", "app")
 PUBLIC_DIR = os.path.join(REPO_ROOT, "admin-dashboard", "public")
 
-BACKGROUND = (13, 15, 21)  # #0D0F15 - oklch(0.17 0.012 265), the launcher-icon ink
-SCALE = 0.72  # fraction of the canvas the artwork's longest side occupies
+BACKGROUND = (13, 15, 21)
+SCALE = 0.72
 
 
 def _key_out_black(img, threshold=16):
@@ -94,7 +71,6 @@ if __name__ == "__main__":
     print("app router auto-icons:")
     write_png(render(artwork, 512), os.path.join(APP_DIR, "icon.png"))
     write_png(render(artwork, 180), os.path.join(APP_DIR, "apple-icon.png"))
-    # ICO frames must be RGBA - Next/Turbopack's decoder rejects RGB PNG frames.
     render(artwork, 48, rgba=True).save(
         os.path.join(APP_DIR, "favicon.ico"),
         sizes=[(16, 16), (32, 32), (48, 48)],

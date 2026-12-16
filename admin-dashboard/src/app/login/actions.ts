@@ -43,11 +43,6 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
 
   const tokens = (await loginRes.json()) as TokenResponse;
 
-  // The login response alone doesn't tell us this account has admin scope -
-  // routers/auth.py issues that as a JWT claim, so the only way to confirm
-  // it is to actually call an admin-scope-gated route (core.jwt_auth
-  // .require_scope("admin") on the backend is the sole authority here, not
-  // anything decoded client-side).
   let me: { id: string; email: string } | null = null;
   try {
     const [overviewRes, meRes] = await Promise.all([
@@ -57,9 +52,6 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     me = (await meRes.json()) as { id: string; email: string };
     void overviewRes;
   } catch {
-    // Not an admin (403), or the admin key on this dashboard doesn't match
-    // the backend's ADMIN_API_KEY (403/503) - don't leave a live session
-    // token lying around for an account that can't use it.
     await publicBackendFetch("/auth/logout", {
       method: "POST",
       body: JSON.stringify({ refresh_token: tokens.refresh_token }),

@@ -3,12 +3,10 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/motion.dart';
 
-/// A pill progress bar with an animated diagonal shine sweeping across the
-/// fill (the design's `vsweep` keyframe, ~1.5s ease-in-out infinite).
 class SweepProgressBar extends StatefulWidget {
   const SweepProgressBar({super.key, required this.percent, this.height = 6, this.trackColor, this.fillColor});
 
-  final double percent; // 0-100
+  final double percent;
   final double height;
   final Color? trackColor;
   final Color? fillColor;
@@ -39,7 +37,6 @@ class _SweepProgressBarState extends State<SweepProgressBar> with SingleTickerPr
               widthFactor: (widget.percent.clamp(0, 100)) / 100,
               child: Container(color: widget.fillColor ?? AppColors.accent),
             ),
-            // The shine is decoration only - dropped under reduced motion.
             if (!reduceMotion(context))
               FractionallySizedBox(
                 widthFactor: (widget.percent.clamp(0, 100)) / 100,

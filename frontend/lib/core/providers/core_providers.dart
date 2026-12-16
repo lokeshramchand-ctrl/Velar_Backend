@@ -6,10 +6,6 @@ import '../config/api_environment.dart';
 
 final tokenStorageProvider = Provider<TokenStorage>((ref) => TokenStorage());
 
-/// A session-expired signal the router listens to (see app_router.dart).
-/// Bumped whenever the API layer forces a logout (refresh-token reuse,
-/// expired refresh token) so the UI can react even outside of an explicit
-/// sign-out button press.
 final sessionExpiredTickProvider = StateProvider<int>((ref) => 0);
 
 final apiClientProvider = Provider<ApiClient>((ref) {

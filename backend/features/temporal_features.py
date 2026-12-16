@@ -23,7 +23,6 @@ class TemporalExtractor:
         hours = [t.hour for t in timestamps]
         preferred_hour = max(set(hours), key=hours.count)
 
-        # Initialize distributions
         buckets = {"morning": 0.0, "afternoon": 0.0, "evening": 0.0, "night": 0.0}
         weekday_counts = [0.0] * 7
 

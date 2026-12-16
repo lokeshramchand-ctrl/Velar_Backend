@@ -6,8 +6,6 @@ import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/theme/motion.dart';
 
-/// A centered icon + title + optional subtitle/CTA, used whenever a list or
-/// section has no data to show (as opposed to still loading, or errored).
 class EmptyState extends StatelessWidget {
   const EmptyState({super.key, required this.icon, required this.title, this.subtitle, this.cta});
 

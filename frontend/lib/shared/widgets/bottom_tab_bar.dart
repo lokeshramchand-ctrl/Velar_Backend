@@ -12,11 +12,6 @@ class NavTabSpec {
   final IconData activeIcon;
 }
 
-/// The 3-tab bar (Overview / Signals / Activity): a floating pill inset from
-/// the screen edges. One accent-tint indicator slides under the active tab;
-/// every tab keeps its icon and label. Mount it as `Scaffold.bottomNavigationBar`
-/// with `extendBody: true`, so screens get its height in
-/// `MediaQuery.padding.bottom` and scroll content clears it.
 class BottomTabBar extends StatelessWidget {
   const BottomTabBar({super.key, required this.tabs, required this.currentIndex, required this.onTap});
 
@@ -46,8 +41,6 @@ class BottomTabBar extends StatelessWidget {
           ),
           child: Stack(
             children: [
-              // One indicator pill that slides between tabs, rather than
-              // three that switch on and off.
               AnimatedAlign(
                 duration: slide,
                 curve: Curves.easeOutCubic,
@@ -99,7 +92,6 @@ class _Tab extends StatelessWidget {
           children: [
             Icon(selected ? spec.activeIcon : spec.icon, size: 22, color: color),
             const SizedBox(height: 2),
-            // Large system text scales must shrink the label, not clip or overflow the bar.
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(

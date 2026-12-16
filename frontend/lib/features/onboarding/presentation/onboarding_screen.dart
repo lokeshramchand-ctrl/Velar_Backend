@@ -7,7 +7,6 @@ import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/app_buttons.dart';
 import '../../upload/presentation/uploading_sheet.dart';
 
-/// Doubles as Overview's empty state when the user has zero periods.
 class OnboardingScreen extends ConsumerWidget {
   const OnboardingScreen({super.key});
 

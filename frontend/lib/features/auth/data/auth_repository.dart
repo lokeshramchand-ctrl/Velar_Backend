@@ -35,8 +35,6 @@ class AuthRepository {
       try {
         await _apiClient.post('/auth/logout', data: {'refresh_token': refreshToken});
       } catch (_) {
-        // Best-effort: logout is idempotent server-side and the client
-        // session is cleared locally regardless of network state.
       }
     }
     await _tokenStorage.clear();

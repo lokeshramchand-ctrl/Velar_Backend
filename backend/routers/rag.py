@@ -14,8 +14,6 @@ class ExplainRequest(BaseModel):
 
 
 @router.post("/explain")
-# Each call costs an embedding plus an LLM generation: a resource-exhaustion vector, so tighter than the default.
 @limiter.limit("20/minute;200/day")
 async def explain_transaction(request: Request, payload: ExplainRequest):
-    """Grounded explanation: answers only from retrieved merchant behaviour."""
     return {"query": payload.transaction_text, "result": await explainer.explain(payload.transaction_text, payload.target_question)}

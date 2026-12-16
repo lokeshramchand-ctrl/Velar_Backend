@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../core/theme/motion.dart';
 
-/// The `vpulse` keyframe: opacity .35<->.9, scale 1<->1.35, ~1.5s
-/// ease-in-out infinite. Used for "analysing" live dots and the
-/// in-progress period indicator.
 class PulsingDot extends StatelessWidget {
   const PulsingDot({super.key, required this.color, this.size = 6});
 

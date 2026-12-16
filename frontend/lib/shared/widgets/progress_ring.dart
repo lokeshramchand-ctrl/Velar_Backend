@@ -5,9 +5,6 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 
-/// Circular job-progress ring: conic-gradient-style accent sweep vs a
-/// translucent track, with a glow and a centered readout - matches the
-/// Analysing screen's 172px ring.
 class ProgressRing extends StatelessWidget {
   const ProgressRing({
     super.key,
@@ -17,7 +14,7 @@ class ProgressRing extends StatelessWidget {
     this.centerSubLabel,
   });
 
-  final double percent; // 0-100
+  final double percent;
   final double size;
   final Widget? centerLabel;
   final String? centerSubLabel;

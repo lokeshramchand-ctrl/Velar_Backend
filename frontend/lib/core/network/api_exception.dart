@@ -1,11 +1,5 @@
 import 'package:dio/dio.dart';
 
-/// Typed errors mirroring docs/API_REFERENCE.md §0.
-///
-/// Three response shapes exist on the wire:
-///  - the standard envelope: `{"error": {"detail", "request_id", "errors"?}}`
-///  - the body-size-limit fast path: `{"error": "payload_too_large", "detail": "..."}`
-///  - the rate-limit shape: `{"error": "Rate limit exceeded: ..."}`
 sealed class ApiException implements Exception {
   const ApiException(this.statusCode, this.message);
 
@@ -16,7 +10,6 @@ sealed class ApiException implements Exception {
   String toString() => message;
 }
 
-/// A structured error from the standard envelope (401/403/404/409/422/500...).
 final class ApiHttpException extends ApiException {
   const ApiHttpException({
     required int statusCode,
@@ -42,33 +35,24 @@ final class ApiValidationError {
       );
 }
 
-/// 413 fast-path: `Content-Length` exceeded `MAX_REQUEST_BODY_BYTES` before
-/// the request body was even read.
 final class ApiPayloadTooLargeException extends ApiException {
   const ApiPayloadTooLargeException(String message) : super(413, message);
 }
 
-/// 429: `core/rate_limiter.py` (slowapi default handler).
 final class ApiRateLimitException extends ApiException {
   const ApiRateLimitException(String message, {this.retryAfterSeconds}) : super(429, message);
   final int? retryAfterSeconds;
 }
 
-/// No response reached the server at all (offline, timeout, DNS, TLS...).
 final class ApiNetworkException extends ApiException {
   const ApiNetworkException(String message) : super(null, message);
 }
 
-/// Refresh token was invalid, expired, or reused (theft response - the
-/// backend revokes ALL sessions server-side on reuse). Callers must force a
-/// full re-login, not retry.
 final class ApiSessionExpiredException extends ApiException {
   const ApiSessionExpiredException([String message = 'Your session has expired. Please sign in again.'])
       : super(401, message);
 }
 
-/// The backend wraps errors as {"error": {"detail": ...}} (core/error_handlers.py),
-/// while slowapi's 429 is {"error": "(string)"} - accept both, plus a bare {"detail"}.
 String? _errorDetail(Object? data) {
   if (data is! Map) return null;
   final error = data['error'];

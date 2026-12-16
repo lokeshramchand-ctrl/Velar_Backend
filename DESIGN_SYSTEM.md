@@ -1,10 +1,7 @@
 # Design System
 
 How the Velar mobile app (`frontend/`) looks, and the rules that keep it consistent. This file
-describes the system **as implemented in code**. `frontend/docs/DESIGN_SPEC.md` is the original
-screen-by-screen spec ("Velar Mobile App v2"). The v3 redesign below replaced its visual layer
-(two fixed ink/paper surfaces, all-caps micro labels, floating pill nav) but kept its content,
-screens and data rules. Where the two disagree, this file and the code win.
+describes the system **as implemented in code**. The sections below cover tokens, components and rules.
 
 All tokens live in `frontend/lib/core/theme/`. Shared components live in
 `frontend/lib/shared/widgets/`. Never hard-code a colour, radius, or text style in a screen when a
@@ -28,7 +25,7 @@ preview: `flutter run -d chrome -t tool/preview_main.dart` (canned sample data; 
 - **Colour is never the only signal.** Direction is carried by sign and glyph (`▲`, `↗`, `+`/`−`);
   categories carry an icon as well as a hue.
 - **Grounded, not decorative.** No donut charts, no invented metrics. Every figure maps to a
-  backend field (see `DESIGN_SPEC.md` §6). No controls that do nothing.
+  backend field. No controls that do nothing.
 - **No logo inside the app.** The logo mark lives on the launcher icon only; in-app branding is the
   "Velar" wordmark on splash and onboarding.
 - **Sentence case.** Section titles, labels and chips are sentence case ("Where it went",
@@ -120,13 +117,12 @@ Formatting helpers live in `lib/core/utils/formatters.dart` (`formatCurrency`,
 | `CategoryBarRow` | Icon tile + name + amount, bar relative to the largest category, "31% of spending · ↑ 12% vs last period" | Spending views pass `StatementAnalytics.spendingBreakdown` (Income excluded) |
 | `CategoryIconTile` / `categoryIcon` | Rounded-square category glyph on a tint of its hue | |
 | `VelarListRow` | Avatar + two lines + trailing amount + optional badge | Activity lists rows under each day header, separated by inset hairlines - no card |
-| `AvatarChip` / `UserAvatar` | Initials avatar / the user's bundled illustration | `UserAvatar` picks one of `assets/avatars/` from a hash of the user id |
+| `AvatarChip` | Initials avatar for the user and merchant rows | |
 | `DeltaChip`, `MicroBadge` | Tinted chip with a direction glyph / small square-cornered tag | |
 | `SectionHeader` | `headline` section title + optional trailing action or note | Marked as a semantic header |
 | `ToggleRow` | Settings row with a switch | Every toggle must change real behaviour - no decorative switches |
 | `VelarSegmentedControl` | Pill segmented control, 40px segments (Theme, API server) | Defined in `toggle_row.dart` |
 | `ProgressRing`, `SweepProgressBar`, `PulsingDot` | Job progress ring, upload bar with shine, live "analysing" dot | |
-| `MiniBarChart`, `RegularityStrip` | Monthly bars (max 44px wide, current month in accent); recurring rhythm strip (solid = paid, outline = upcoming) | |
 | `SkeletonBox` | Shimmer placeholder | Use for loading states instead of spinners inside content |
 | `EmptyState`, `ErrorRetry` | No-data state (accent icon tile, title, one line); error with a Retry action | A screen whose main load fails renders `ErrorRetry` so it is recoverable without restarting the app |
 | `ScreenBackHeader` | 44px back button on `surface2` + title | |
@@ -171,7 +167,3 @@ states come from button overlays instead.
 - **The in-app Theme setting doesn't reach the native launch window.** Android's launch colour
   follows the *system* night mode; with the app forced to Light on a dark-mode phone (or the
   reverse) the first frame flashes the other colour. iOS's launch screen is unchanged.
-- **Haptics** from the spec (period switch tick, analysis-complete thud) are not implemented.
-- **Screens not re-laid-out in v3** (they inherit the new tokens and components but keep their v2
-  structure): Analysing, Rejected file, Manage periods, Developer settings, Legal, email-code
-  screens.

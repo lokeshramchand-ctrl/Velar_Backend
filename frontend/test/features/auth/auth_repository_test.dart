@@ -54,10 +54,6 @@ void main() {
     });
 
     test('persists tokens even when the follow-up /users/me 404s', () async {
-      // Mirrors what velar.deploy.lokeshrc.me actually does today:
-      // /auth/login succeeds and issues real tokens, but /users/me isn't
-      // mounted there (see ApiEnvironment.production in
-      // lib/core/config/api_environment.dart for the full writeup).
       adapter.queue('POST', '/auth/login', tokenResponse(suffix: '2'));
       adapter.queue(
         'GET',
@@ -75,16 +71,12 @@ void main() {
         throwsA(isA<ApiHttpException>().having((e) => e.statusCode, 'statusCode', 404)),
       );
 
-      // login() only fails on the fetchCurrentUser() step *after* saving the
-      // tokens from the successful /auth/login call - they're still on disk.
       expect(await tokenStorage.hasSession(), isTrue);
     });
   });
 
   group('register', () {
     test('creates the account, then a separate login signs it in', () async {
-      // Matches AuthController.registerAndLogin: register() and login() are
-      // two independent repository calls, not one atomic operation.
       adapter.queue('POST', '/auth/register', const FakeResponse(statusCode: 201, body: userJson));
       adapter.queue('POST', '/auth/login', tokenResponse(suffix: '3'));
       adapter.queue('GET', '/users/me', const FakeResponse(statusCode: 200, body: userJson));
@@ -109,8 +101,6 @@ void main() {
     });
 
     test('still clears the local session when the server call fails', () async {
-      // Logout is best-effort: the docstring on AuthRepository.logout says
-      // the client session is cleared locally "regardless of network state".
       await tokenStorage.saveTokens(accessToken: 'a', refreshToken: 'r');
       adapter.queue(
         'POST',

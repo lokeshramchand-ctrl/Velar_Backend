@@ -18,7 +18,6 @@ class UploadController extends Notifier<UploadState> {
 
   @override
   UploadState build() {
-    // A different signed-in user starts with a clean upload state.
     ref.watch(signedInUserIdProvider);
     ref.onDispose(() {
       _cancelToken?.cancel('Signed-in user changed');
@@ -71,7 +70,7 @@ class UploadController extends Notifier<UploadState> {
       state = state.copyWith(stage: UploadStage.recognized, jobId: response.jobId, statement: statement);
       ref.invalidate(periodsProvider);
     } on ApiException catch (e) {
-      if (cancelToken.isCancelled) return; // cancel() already reset the state
+      if (cancelToken.isCancelled) return;
       state = state.copyWith(stage: UploadStage.rejected, errorMessage: e.message);
     } catch (_) {
       if (cancelToken.isCancelled) return;

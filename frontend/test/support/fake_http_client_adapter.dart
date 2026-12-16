@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
-/// A canned response for one request, queued by [FakeHttpClientAdapter.queue].
 class FakeResponse {
   const FakeResponse({required this.statusCode, this.body});
 
@@ -11,12 +10,6 @@ class FakeResponse {
   final Object? body;
 }
 
-/// A scriptable [HttpClientAdapter]: tests queue exact
-/// "METHOD path" -> response sequences (e.g. register, then the login it
-/// triggers, then the /users/me it triggers) instead of hitting a real
-/// server. Each call to [queue] appends to that key's FIFO queue, so a
-/// path hit twice in one flow (e.g. two /users/me calls) can return two
-/// different responses in order.
 class FakeHttpClientAdapter implements HttpClientAdapter {
   final Map<String, List<FakeResponse>> _queued = {};
   final List<RequestOptions> requests = [];

@@ -1,16 +1,3 @@
-# backend/scripts/create_admin.py
-"""Promotes an existing, already-registered user to the "admin" role.
-
-There is deliberately no self-serve "become an admin" API endpoint - an
-attacker who compromises one account should never be able to grant
-themselves admin scope over every other account. The first admin is
-bootstrapped out-of-band with this script (run against the same MongoDB the
-app itself uses); every admin after that is promoted by an existing one via
-PATCH /admin/users/{user_id}/role in the admin dashboard.
-
-Usage:
-    python scripts/create_admin.py user@example.com
-"""
 import asyncio
 import sys
 
@@ -31,8 +18,6 @@ async def promote(email: str) -> None:
             print(f"{email} is already an admin.")
             return
 
-        # The operator running this vouches for the address, so an admin can
-        # be bootstrapped before outgoing email (SMTP_*) is configured.
         await user_repo.update_user(user.id, {"role": UserRole.ADMIN.value})
         print(f"Promoted {email} to admin. They'll receive the admin JWT scope on their next login or token refresh.")
     finally:

@@ -13,13 +13,6 @@ from models.schemas import (
 
 
 class StatementAnalyticsEngine:
-    """Same aggregation style as analytics/spending_patterns.py,
-    analytics/subscriptions.py, etc., but scoped to one statement
-    (user_id + statement_id) instead of an open-ended date range - a
-    statement's transaction set is already exact and bounded, so there's no
-    need to guess a window. Computed once by statements/statement_service.py
-    during job processing and persisted onto the Statement document; GET
-    /statements/{id}/analytics reads that back rather than recomputing."""
 
     async def compute(self, user_id: str, statement_id: str) -> StatementAnalytics:
         base_match = {"user_id": user_id, "statement_id": statement_id}
@@ -86,7 +79,6 @@ class StatementAnalyticsEngine:
         ]
 
     async def _top_merchants(self, base_match: dict[str, Any], limit: int = 10) -> list[MerchantSpendItem]:
-        # DEBIT only: "top merchants" means "where you spend", not "who sent you money".
         pipeline = [
             {"$match": {**base_match, "transaction_type": TransactionType.DEBIT.value}},
             {"$group": {"_id": "$merchant", "total_amount": {"$sum": "$amount"}, "count": {"$sum": 1}}},

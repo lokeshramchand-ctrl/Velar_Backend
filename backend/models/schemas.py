@@ -9,15 +9,12 @@ _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u206
 
 
 def _single_line(v: str) -> str:
-    # Control and bidi-override characters have no place in a name or id;
-    # they forge log lines and make one string display as another.
     if _CONTROL_CHARS.search(v):
         raise ValueError("must not contain control characters")
     return v
 
 
 def SingleLine(max_length: int):  # noqa: N802 - used like a type
-    """Trimmed, non-empty, length-bounded text with no control characters."""
     return Annotated[
         str,
         StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length),
@@ -30,19 +27,11 @@ class CoreModel(BaseModel):
 
 
 class UserRole(str, Enum):
-    """Authorization role, not identity. Only "admin" changes anything today
-    (routers/auth.py grants the JWT "admin" scope to it) - there is
-    deliberately no self-serve API to set this on your own account; the
-    first admin is bootstrapped with scripts/create_admin.py, and every
-    admin after that is promoted by an existing one via
-    PATCH /admin/users/{user_id}/role."""
     USER = "user"
     ADMIN = "admin"
 
 
 class User(CoreModel):
-    """Persisted shape of a `users` document. `hashed_password` never leaves
-    this model - API responses use `UserPublic` instead (see below)."""
     id: str | None = Field(alias="_id", default=None)
     email: EmailStr
     hashed_password: str
@@ -53,9 +42,6 @@ class User(CoreModel):
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     def to_public(self) -> "UserPublic":
-        # Explicit field-by-field mapping rather than UserPublic(**self.model_dump())
-        # so a future field added here (e.g. an MFA secret) can never leak
-        # into a response just because someone forgot to also update this.
         return UserPublic(
             id=self.id, email=self.email, full_name=self.full_name,
             is_active=self.is_active,
@@ -64,9 +50,6 @@ class User(CoreModel):
 
 
 class UserPublic(BaseModel):
-    """Safe, external-facing view of a User - deliberately a separate model
-    (not User with a field excluded) so a future field added to User can
-    never leak into a response by accident."""
     id: str
     email: EmailStr
     full_name: str | None
@@ -81,8 +64,6 @@ class RegisterRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def _normalize_email(cls, v: str) -> str:
-        # Prevents "Foo@x.com" and "foo@x.com" from registering as two
-        # distinct accounts against the case-sensitive unique index on email.
         return v.lower()
 
 
@@ -111,8 +92,8 @@ class LogoutRequest(BaseModel):
     refresh_token: str = Field(..., min_length=1, max_length=1024)
 
 class TransactionType(str, Enum):
-    DEBIT = "DEBIT"    # money out ("Paid to" on a Google Pay statement)
-    CREDIT = "CREDIT"  # money in ("Received from")
+    DEBIT = "DEBIT"
+    CREDIT = "CREDIT"
 
 
 class TransactionStatus(str, Enum):
@@ -130,17 +111,14 @@ class Transaction(CoreModel):
     user_id: str = "system_user"
     timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
-    # Statement-derived fields, set by statements/statement_service.py.
     statement_id: str | None = None
     transaction_type: TransactionType = TransactionType.DEBIT
     status: TransactionStatus = TransactionStatus.SUCCESS
-    counterparty_raw: str | None = None  # the raw "Paid to X" / "Received from X" name, pre-categorization
-    reference_number: str | None = None  # UPI Transaction ID - also the dedup key, see database/mongo.py
+    counterparty_raw: str | None = None
+    reference_number: str | None = None
     bank: str | None = None
     account_last4: str | None = None
     payment_method: str = "UPI"
-    # How the category was decided: 0.95 known-merchant alias, 0.6 business
-    # keyword in the payee name, 0.0 no match (Uncategorized); None for incoming money.
     categorization_confidence: float | None = None
 
 class TransactionCategory(str, Enum):
@@ -154,33 +132,29 @@ class TransactionCategory(str, Enum):
     SUBSCRIPTION = "Subscription"
     SHOPPING = "Shopping"
     UTILITY = "Utility"
-    INCOME = "Income"  # CREDIT transactions (money received) - not run through the expense rule engine, see statements/statement_service.py
+    INCOME = "Income"
     UNKNOWN = "Unknown"
 
 class BehaviorPattern(BaseModel):
     id: str | None = Field(alias="_id", default=None)
-    merchant_name: str  # Can be a resolved name or an "Unknown" entity string
+    merchant_name: str
 
-    # Statistical Amount Metrics
     avg_amount: float
     median_amount: float
     variance: float
     std_dev: float
 
-    # Temporal & Frequency Metrics
     preferred_hour: int
-    time_bucket_distribution: dict[str, float]  # e.g., {"morning": 0.7, "night": 0.3}
-    weekday_distribution: list[float]          # Length 7 array representing normalized frequency per day
-    daily_frequency: float                     # Average number of times seen per day
-    weekly_frequency: float                    # Average number of times seen per week
+    time_bucket_distribution: dict[str, float]
+    weekday_distribution: list[float]
+    daily_frequency: float
+    weekly_frequency: float
 
-    # Advanced Intelligence Metrics
-    periodicity_score: float                   # 0.0 (highly random) to 1.0 (perfectly predictable interval)
-    entropy_score: float                       # Measures predictability of spending amounts
+    periodicity_score: float
+    entropy_score: float
     last_updated: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     def to_embedding_text(self) -> str:
-        """Narrative form that gets embedded into Milvus."""
         return (
             f"Behavior footprint for {self.merchant_name}: "
             f"Average transaction amount is {self.avg_amount:.2f} with a standard deviation of {self.std_dev:.2f}. "
@@ -189,11 +163,6 @@ class BehaviorPattern(BaseModel):
             f"Periodicity score is {self.periodicity_score:.2f} (1.0 means highly predictable)."
         )
 
-
-# =====================================================================
-# Statement ingestion: Statement -> Transactions -> Analytics -> Insights
-# (statements/*, analytics/statement_analytics.py, insights/*, routers/statements.py)
-# =====================================================================
 
 class StatementStatus(str, Enum):
     PENDING = "PENDING"
@@ -238,16 +207,12 @@ class DailyTrendItem(BaseModel):
 
 
 class StatementAnalytics(BaseModel):
-    """Computed once by statements/statement_service.py during job processing
-    and persisted onto the Statement document - GET /statements/{id}/analytics
-    reads this back directly rather than recomputing an aggregation on every
-    request."""
     total_spend: float = 0.0
     total_income: float = 0.0
     net: float = 0.0
     average_transaction_value: float = 0.0
     transaction_count: int = 0
-    failed_transaction_count: int = 0  # honestly 0 for Google Pay statements - see statements/pdf_parser.py
+    failed_transaction_count: int = 0
     category_breakdown: list[CategoryBreakdownItem] = Field(default_factory=list)
     top_merchants: list[MerchantSpendItem] = Field(default_factory=list)
     daily_trend: list[DailyTrendItem] = Field(default_factory=list)
@@ -269,16 +234,9 @@ class Statement(CoreModel):
     pdf_metadata: dict[str, str] | None = None
     gridfs_file_id: str | None = None
 
-    # Parsed from the statement itself, not assumed - see docs/23-statements-pipeline.md:
-    # a Google Pay statement's period can span multiple calendar months, so
-    # there is deliberately no single "statement_month"/"statement_year" field.
     period_start: date
     period_end: date
 
-    # Reconciliation: declared_* comes from the statement's own Sent/Received
-    # header; computed_* is the sum of what was actually parsed. Mismatch
-    # beyond a small epsilon is a real signal something was missed - see
-    # statements/statement_service.py.
     declared_sent_amount: float | None = None
     declared_received_amount: float | None = None
     computed_sent_amount: float | None = None
@@ -307,7 +265,7 @@ class Job(CoreModel):
     resource_type: str = "statement"
     resource_id: str
     status: JobStatus = JobStatus.QUEUED
-    stage: str | None = None  # e.g. "parsing", "categorizing", "generating_insights"
+    stage: str | None = None
     progress_percent: int = 0
     error_message: str | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

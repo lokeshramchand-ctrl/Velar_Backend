@@ -12,8 +12,6 @@ export async function logoutAction() {
       method: "POST",
       body: JSON.stringify({ refresh_token: session.refreshToken }),
     }).catch(() => {
-      // Best-effort revoke - the session cookie is destroyed regardless, so
-      // the dashboard can't be used from this browser either way.
     });
   }
   session.destroy();
