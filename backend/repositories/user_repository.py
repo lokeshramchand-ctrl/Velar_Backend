@@ -46,17 +46,6 @@ class UserRepository:
         doc["_id"] = str(result.inserted_id)
         return User(**doc)
 
-    async def update_full_name(self, user_id: str, full_name: str) -> User | None:
-        doc = await db.users.find_one_and_update(
-            {"_id": ObjectId(user_id)},
-            {"$set": {"full_name": full_name, "updated_at": datetime.now(UTC)}},
-            return_document=ReturnDocument.AFTER,
-        )
-        if not doc:
-            return None
-        doc["_id"] = str(doc["_id"])
-        return User(**doc)
-
     async def update_user(self, user_id: str, updates: dict) -> User | None:
         """Update user with arbitrary fields. Always updates updated_at timestamp."""
         updates["updated_at"] = datetime.now(UTC)

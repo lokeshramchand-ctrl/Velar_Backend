@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/notifications/local_notifications_service.dart';
 import '../../../core/network/api_exception.dart';
-import '../../../core/providers/settings_providers.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
@@ -12,7 +10,6 @@ import '../../../shared/widgets/app_buttons.dart';
 import '../../../shared/widgets/progress_ring.dart';
 import '../../../shared/widgets/pulsing_dot.dart';
 import '../../statements/domain/job.dart';
-import '../../signals/presentation/unusual_spend_alert.dart';
 import '../../statements/presentation/period_providers.dart';
 
 class AnalysingScreen extends ConsumerStatefulWidget {
@@ -33,42 +30,6 @@ class _AnalysingScreenState extends ConsumerState<AnalysingScreen> {
     'Writing your signals',
   ];
 
-  bool _notifyRequested = false;
-  bool _notifiedDone = false;
-  bool _unusualSpendChecked = false;
-
-  @override
-  void initState() {
-    super.initState();
-    // Profile > "Analysis finished" is the standing opt-in; the button below
-    // stays as the one-off opt-in for someone who has it switched off.
-    if (ref.read(notifyAnalysisFinishedProvider)) {
-      LocalNotificationsService.instance.requestPermission().then((granted) {
-        if (mounted && granted) setState(() => _notifyRequested = true);
-      });
-    }
-  }
-
-  Future<void> _requestNotify() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final granted = await LocalNotificationsService.instance.requestPermission();
-    if (!mounted) return;
-    if (granted) {
-      setState(() => _notifyRequested = true);
-      messenger.showSnackBar(SnackBar(content: const Text("We'll notify you when this finishes."), backgroundColor: AppColors.surface3));
-    } else {
-      messenger.showSnackBar(SnackBar(content: const Text('Notifications are turned off for Velar in system settings.'), backgroundColor: AppColors.rose));
-    }
-  }
-
-  void _notifyIfRequested({required bool failed}) {
-    if (!_notifyRequested || _notifiedDone) return;
-    _notifiedDone = true;
-    LocalNotificationsService.instance.showJobDone(
-      title: failed ? 'Statement processing failed' : 'Your statement is ready',
-      body: failed ? "We couldn't finish analysing your statement." : "We've found your top merchant and biggest signal.",
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -95,16 +56,10 @@ class _AnalysingScreenState extends ConsumerState<AnalysingScreen> {
               ),
               data: (job) {
                 if (job.status == JobStatus.failed) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) => _notifyIfRequested(failed: true));
                   return _ErrorBody(message: job.errorMessage ?? "This statement couldn't be processed.");
                 }
                 if (job.status == JobStatus.completed) {
                   WidgetsBinding.instance.addPostFrameCallback((_) {
-                    _notifyIfRequested(failed: false);
-                    if (!_unusualSpendChecked) {
-                      _unusualSpendChecked = true;
-                      alertUnusualSpendIfEnabled(ref, job.resourceId);
-                    }
                     ref.read(selectedPeriodIdProvider.notifier).state = job.resourceId;
                     ref.invalidate(periodsProvider);
                     if (context.mounted) context.go('/shell/overview');
@@ -165,13 +120,6 @@ class _AnalysingScreenState extends ConsumerState<AnalysingScreen> {
                         "We'll show your top merchant and biggest signal the moment this finishes.",
                         style: AppTypography.caption.copyWith(color: AppColors.textMuted),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    SecondaryPillButton(
-                      label: _notifyRequested ? "We'll notify you" : "Notify me when it's done",
-                      foreground: AppColors.text,
-                      borderColor: AppColors.hairline,
-                      onPressed: _notifyRequested ? null : _requestNotify,
                     ),
                   ],
                 );

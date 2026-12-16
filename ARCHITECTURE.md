@@ -28,7 +28,7 @@ Next.js admin (BFF)       ─┘                                   │          
 | Profile merchants | `BehaviorEngine` | `behaviour/`, `features/` |
 | Embed profiles | `VectorStore` | `ai/vector_store.py` |
 | Analytics | `StatementAnalyticsEngine` | `analytics/statement_analytics.py` |
-| Insights + anomaly signals | `StatementInsightGenerator`, `AnomalyDetector` | `insights/`, `analytics/anomaly_detection.py` |
+| Anomaly signals | `AnomalyDetector` | `analytics/anomaly_detection.py` |
 | Reconcile | `Reconciler` | `statements/reconciliation.py` |
 
 **Reconciliation.** The statement prints its own Sent/Received totals. After parsing, the sums of the parsed debits and credits are compared with them (tolerance 0.01); `reconciliation_ok` records the result. A mismatch means a row was missed.
@@ -68,7 +68,6 @@ Next.js admin (BFF)       ─┘                                   │          
 - **Two keys, not one.** See §4.
 - **No CORS unless `CORS_ORIGINS` is set.** Closed by default.
 - **Blocking work stays off the event loop.** pdfplumber and pymilvus run via `asyncio.to_thread`.
-- **Insights never come back empty because the LLM failed.** `StatementInsightGenerator` falls back to insights computed from persisted analytics.
 - **`category_breakdown` includes Income.** Spending views must exclude it.
 - **Periodicity counts distinct timestamps**, so re-uploaded statements don't look like perfectly regular payments.
 - **The dashboard keeps every credential server-side** (`"server-only"` in `src/lib/backend.ts`, `session.ts`).

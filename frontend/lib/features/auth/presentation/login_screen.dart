@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_exception.dart';
@@ -10,7 +9,6 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/app_buttons.dart';
-import '../../developer/presentation/developer_settings.dart';
 import '../../statements/presentation/period_providers.dart';
 import 'auth_controller.dart';
 import 'auth_state.dart';
@@ -128,11 +126,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 40),
-                // The only entry point to Developer settings that works when
-                // the backend is down - Profile is behind a successful sign-in,
-                // which is exactly what an unreachable backend prevents.
-                const Center(child: DeveloperUnlockGesture(child: _BuildStamp())),
               ],
             ),
           ),
@@ -167,18 +160,3 @@ class _FieldLabel extends StatelessWidget {
 /// asserts that exactly one widget renders the text "Velar" on first frame,
 /// and a wordmark here would satisfy that finder from the login screen and
 /// mask what it is actually checking.
-class _BuildStamp extends StatelessWidget {
-  const _BuildStamp();
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<PackageInfo>(
-      future: PackageInfo.fromPlatform(),
-      builder: (context, snapshot) {
-        final info = snapshot.data;
-        final label = info == null ? 'Version' : 'Version ${info.version} (${info.buildNumber})';
-        return Text(label, style: AppTypography.caption.copyWith(color: AppColors.textFaint));
-      },
-    );
-  }
-}

@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 
 import StatusBadge from "@/components/StatusBadge";
-import UserRowActions from "./UserRowActions";
 
 export interface AdminUserSummary {
   id: string;
@@ -44,7 +43,6 @@ export default function UsersTable({ users, currentUserId }: { users: AdminUserS
               <th className="px-4 py-2 font-medium">Role</th>
               <th className="px-4 py-2 font-medium">Status</th>
               <th className="px-4 py-2 font-medium">Joined</th>
-              <th className="px-4 py-2 font-medium text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -66,14 +64,11 @@ export default function UsersTable({ users, currentUserId }: { users: AdminUserS
                   <StatusBadge status={u.is_active ? "ACTIVE" : "DISABLED"} />
                 </td>
                 <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400">{new Date(u.created_at).toLocaleDateString()}</td>
-                <td className="px-4 py-3">
-                  <UserRowActions userId={u.id} isActive={u.is_active} role={u.role} isSelf={u.id === currentUserId} />
-                </td>
               </tr>
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                <td colSpan={4} className="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
                   No users match &quot;{query}&quot;.
                 </td>
               </tr>

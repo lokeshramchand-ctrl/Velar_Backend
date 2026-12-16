@@ -65,8 +65,6 @@ API key only (works even with an expired access token). Body: `{ refresh_token: 
 ## 2. Users — `/users` (API key + JWT)
 
 ### `GET /users/me` → `200 UserPublic`
-### `PATCH /users/me`
-Body: `{ full_name: string(1-200)|null }` (email not editable here) → `200 UserPublic`.
 
 ---
 

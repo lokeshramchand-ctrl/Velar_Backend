@@ -23,12 +23,12 @@ flowchart LR
 |---|---|---|
 | Backend | `backend/` | Auth, statement pipeline, analytics, grounded explanations |
 | Mobile app | `frontend/` | Upload, overview, signals, activity |
-| Admin dashboard | `admin-dashboard/` | Users, statements, jobs (server-only BFF) |
+Defaults to the deployed backend; pass `--dart-define=VELAR_API_BASE_URL=http://10.0.2.2:8000/` (emulator) or your LAN address to target a backend on your own machine.
 
 ## What it does
 
 - **Parse and reconcile.** `POST /statements/upload` answers 202 with a job; the pipeline parses, categorizes, upserts idempotently (re-uploads and overlapping statements don't duplicate), and sets `reconciliation_ok`.
-- **Signals.** Recurring payments and price changes, plus a warning for any payment more than 3 standard deviations from that merchant's norm.
+- **Anomaly signals.** A warning for any payment more than 3 standard deviations from that merchant's norm.
 - **Grounded `/v1/explain`.** Retrieves the merchant's behaviour profile from Milvus + MongoDB. With nothing retrieved it refuses without calling the LLM; prompt-injection text is filtered from the question and the context; the answer is schema-validated; if the LLM fails it answers deterministically from the same numbers.
 - **Auth.** Client API key + short-lived JWT + single-use rotating refresh tokens (replaying a rotated token revokes every session); a separate admin key for operator routes.
 

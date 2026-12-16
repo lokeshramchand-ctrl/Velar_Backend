@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
@@ -148,7 +147,6 @@ class _SignalsScreenState extends ConsumerState<SignalsScreen> {
                         body: filtered[i].message,
                         entranceDelayMs: i * 60,
                         ctaLabel: filtered[i].type.toUpperCase().contains('RECUR') ? 'Open' : null,
-                        onCta: filtered[i].type.toUpperCase().contains('RECUR') ? () => context.push('/recurring') : null,
                       ),
                   ],
                 );

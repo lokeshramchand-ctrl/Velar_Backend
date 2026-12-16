@@ -67,9 +67,6 @@ dependencies:
   file_picker: ^11.0.2
   shimmer: ^3.0.0
   url_launcher: ^6.3.1
-  share_plus: ^10.1.4
-  flutter_local_notifications: ^18.0.1
-  package_info_plus: ^9.0.1
   path_provider: ^2.1.6
   open_filex: ^4.7.0
 
@@ -104,11 +101,6 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # Per-user avatar illustrations. One is assigned to each user from their
-  # user id - see lib/core/avatars/user_avatars.dart. Downscaled to 256px
-  # from the 1254px originals in ../assets/avatar.
-  assets:
-    - assets/avatars/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

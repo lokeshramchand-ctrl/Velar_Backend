@@ -23,33 +23,7 @@ flutter build apk --release \
 
 ## Configuration
 
-The app points at one of three backends - `ApiEnvironment` in `lib/core/config/api_environment.dart`:
-
-| Environment | Default base URL | Override (`--dart-define`) |
-|---|---|---|
-| `production` (release default) | `https://velar.deploy.lokeshrc.me/` | `VELAR_API_BASE_URL` |
-| `local` | `http://10.0.2.2:9850/` on Android emulator, `http://localhost:9850/` elsewhere (matches `backend/docker-compose.yaml`'s port) | `VELAR_LOCAL_API_BASE_URL` |
-| `custom` | none - a URL a developer types in at runtime, stored via `customApiBaseUrlProvider` | n/a |
-
-Which one is active is a **runtime** choice, persisted on-device and switchable from Profile >
-Developer settings > "API server" (switching signs the user out - a session token from one backend
-isn't valid on the other); a fresh install always starts on `production`. `effectiveApiBaseUrlProvider`
-(`lib/core/providers/settings_providers.dart`) is what `apiClientProvider` actually watches - it
-resolves `custom` against the stored override, since `ApiEnvironment.baseUrl` itself only knows the
-two static presets. The Developer settings section is unlocked by tapping its row 5 times (like
-Android's Developer Options), not gated by `kDebugMode` - it's reachable in release builds too, so
-QA on a release APK can point at a staging/local backend without a debug build. There is no
-separate Ollama/Milvus setting: the app never talks to those directly (see `ARCHITECTURE.md`), only
-to whichever backend is active, so pointing at a different backend is the only lever the client has.
-On Android, `network_security_config.xml` permits cleartext app-wide (it can't express "private LAN
-ranges"), so a Custom `http://192.168.x.y:9850/` works; see that file for the tradeoff. The Localhost
-preset's `10.0.2.2` only exists inside the Android emulator - on a physical phone use Custom with the
-host's LAN address, or `adb reverse tcp:9850 tcp:9850` plus Custom `http://localhost:9850/` (the
-sheet says this when Localhost is picked). Switching backends signs out *first*, so the current
-session's tokens are never sent to the newly-selected host. The one value that stays build-time only
-is `VELAR_API_KEY` (`--dart-define`, no usable default - falls back to a `velar_test_key_123`
-placeholder otherwise, see `lib/core/config/app_config.dart`); Developer settings' BUILD section
-flags a build that shipped with the placeholder.
+One backend URL, `apiBaseUrl` in `lib/core/config/api_environment.dart`: `https://velar.deploy.lokeshrc.me/` by default, override per build with `--dart-define=VELAR_API_BASE_URL=http://10.0.2.2:8000/` (Android emulator) or your LAN address for a physical device. There is no in-app environment picker. On Android, `network_security_config.xml` permits cleartext so a LAN `http://` URL works; see that file for the tradeoff. The other build-time value is `VELAR_API_KEY` (`--dart-define`, no usable default - falls back to a `velar_test_key_123` placeholder otherwise, see `lib/core/config/app_config.dart`).
 
 ## Launch and branding
 
@@ -65,9 +39,9 @@ the launcher icon on every launch).
 
 Clean Architecture, feature-first: `lib/features/<feature>/{data,domain,presentation}` (see
 `auth` and `statements` for the full three-layer shape; simpler features
-like `overview`, `signals`, `profile`, `legal`, `onboarding`, `upload` are presentation-only,
+like `overview`, `signals`, `profile`, `onboarding`, `upload` are presentation-only,
 reading from another feature's data layer). Shared cross-feature code lives in `lib/core/`
-(`config`, `network`, `routing`, `storage`, `theme`, `notifications`, `providers`, `utils`) and
+(`config`, `network`, `routing`, `storage`, `theme`, `providers`, `utils`) and
 `lib/shared/widgets/`.
 
 - **State management is classic Riverpod** (`Provider`/`FutureProvider`/`NotifierProvider`/
@@ -106,8 +80,4 @@ and dark in `values-night/`, matching each palette's `AppColors.bg`. The admin-d
 favicon set is generated from the same `assets/Frame.png` by
 `admin-dashboard/tool/generate_favicons.py`.
 
-The *user* avatar is one of the nine illustrations in `assets/avatars/`, assigned by
-`lib/core/avatars/user_avatars.dart` from a stable FNV-1a hash of the user id (not stored
-server-side, not random per launch). Render it with `UserAvatar`, which falls back to the
-initials `AvatarChip` when there's no user; `AvatarChip` on its own is still what merchant
-rows use.
+Avatars are initials only (`AvatarChip`), for the signed-in user and for merchant rows.

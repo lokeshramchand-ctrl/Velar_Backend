@@ -5,7 +5,6 @@ import { requireAdminSession } from "@/lib/dal";
 import { adminBackendJson, BackendError } from "@/lib/backend";
 import PageHeader from "@/components/PageHeader";
 import StatusBadge from "@/components/StatusBadge";
-import UserRowActions from "../UserRowActions";
 
 interface AdminUserDetail {
   id: string;
@@ -19,7 +18,7 @@ interface AdminUserDetail {
 
 export default async function UserDetailPage(props: PageProps<"/dashboard/users/[id]">) {
   const { id } = await props.params;
-  const { accessToken, user } = await requireAdminSession();
+  const { accessToken } = await requireAdminSession();
 
   let detail: AdminUserDetail;
   try {
@@ -39,7 +38,6 @@ export default async function UserDetailPage(props: PageProps<"/dashboard/users/
         <PageHeader
           title={detail.full_name || detail.email}
           description={detail.email}
-          right={<UserRowActions userId={detail.id} isActive={detail.is_active} role={detail.role} isSelf={detail.id === user.id} />}
         />
       </div>
 

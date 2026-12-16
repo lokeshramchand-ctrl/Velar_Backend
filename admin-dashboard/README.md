@@ -42,9 +42,7 @@ This is a **backend-for-frontend (BFF)**, not a plain SPA calling the API from t
 
 ## Promoting more admins
 
-Once you have one admin, promote further admins from **Users** in the dashboard itself
-(`PATCH /admin/users/{id}/role`) - `scripts/create_admin.py` is only needed to bootstrap the
-very first one, since there's deliberately no self-serve "become an admin" endpoint.
+Promote every admin with `scripts/create_admin.py`; the dashboard is read-only and there's deliberately no self-serve "become an admin" endpoint.
 
 ## Pages
 

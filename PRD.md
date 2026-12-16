@@ -9,11 +9,11 @@
 | Upload a (possibly password-protected) Google Pay PDF; 202 + pollable job | `routers/statements.py`, `routers/jobs.py` |
 | Parse and categorize every transaction; re-uploads and overlaps are idempotent | `statements/`, `engines/rule_engine.py` |
 | Reconcile parsed sent/received totals against the statement's printed totals | `statements/reconciliation.py` |
-| Per-statement analytics: totals, categories, top merchants, daily trend, recurring payments | `analytics/statement_analytics.py` |
-| Insights (LLM with deterministic fallback), recurring-price changes, anomaly signals | `insights/`, `analytics/anomaly_detection.py` |
+| Per-statement analytics: totals, categories, top merchants, daily trend | `analytics/statement_analytics.py` |
+| Anomaly signals: payments > 3σ from the merchant's norm | `analytics/anomaly_detection.py` |
 | Grounded `/v1/explain`: refuses without retrieved context, filters prompt injection, falls back deterministically | `ai/` |
 | Accounts: register, login, single-use rotating refresh tokens, logout | `routers/auth.py` |
-| Operator dashboard: users (enable/disable/role), statements, jobs, overview | `admin-dashboard/`, `routers/admin.py` |
+| Operator dashboard: users (read-only), statements, jobs, overview | `admin-dashboard/`, `routers/admin.py` |
 | Mobile app: sign in, upload, overview, signals, activity, per-transaction explanation | `frontend/` |
 
 ## Success criteria

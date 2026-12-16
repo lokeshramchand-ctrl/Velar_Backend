@@ -10,16 +10,7 @@ A financial analyst in your pocket - a Flutter mobile client for the Velar backe
 
 ## Configuration
 
-The app only ever points at one of exactly two backends - see `ApiEnvironment` in `lib/core/config/api_environment.dart`:
-
-| Environment | Default base URL | Override (`--dart-define`) |
-|---|---|---|
-| `ApiEnvironment.production` (release default) | `https://velar.deploy.lokeshrc.me/` | `VELAR_API_BASE_URL` |
-| `ApiEnvironment.local` | `http://10.0.2.2:9850/` on the Android emulator, `http://localhost:9850/` elsewhere (matches `docker-compose_local.yaml`'s published port) | `VELAR_LOCAL_API_BASE_URL` |
-
-Which one is active is a **runtime** choice, not just a build-time one: it's persisted on-device and switchable from Developer settings > "API server" in every build, release included - unlock it by tapping the version line on the login screen (or the "Developer settings" row in Profile) five times. A third option, **Custom**, takes any URL. Switching signs you out first, so a session is never sent to a different backend. A fresh install always starts on `production`.
-
-Override the defaults above for a physical device, a different local port (e.g. a bare `uvicorn app:app --reload` on 8000 instead of the full Docker stack on 9850), or a different production host.
+The app talks to one backend, set at build time: `apiBaseUrl` in `lib/core/config/api_environment.dart` defaults to `https://velar.deploy.lokeshrc.me/`. For a local backend, pass `--dart-define=VELAR_API_BASE_URL=http://10.0.2.2:8000/` (Android emulator) or your machine's LAN address (physical device).
 
 The one value that's still build-time only, via `--dart-define=VELAR_API_KEY=...`, is the `X-Velar-API-Key` header sent on every request - it has no usable default and must always be passed (falls back to a `velar_test_key_123` placeholder otherwise; see `lib/core/config/app_config.dart`).
 

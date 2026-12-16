@@ -48,12 +48,4 @@ class AuthRepository {
     final response = await _apiClient.get<Map<String, dynamic>>('/users/me');
     return User.fromJson(response.data!);
   }
-
-  Future<User> updateProfile({String? fullName}) async {
-    final response = await _apiClient.patch<Map<String, dynamic>>(
-      '/users/me',
-      data: {'full_name': fullName},
-    );
-    return User.fromJson(response.data!);
-  }
 }

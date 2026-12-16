@@ -61,29 +61,6 @@ class StatementRepository:
         doc["_id"] = str(doc["_id"])
         return Statement(**doc)
 
-    async def get_previous_completed(self, user_id: str, before_statement_id: str) -> Statement | None:
-        """The completed statement immediately before `before_statement_id`
-        for this user, by upload order - the comparison baseline for
-        insights/statement_insights.py's recurring-payment change detection.
-        Returns None for a user's first statement, which is the correct
-        "nothing to compare against yet" signal, not an error."""
-        try:
-            before_oid = ObjectId(before_statement_id)
-        except (InvalidId, TypeError):
-            return None
-        doc = await db.statements.find_one(
-            {
-                "user_id": user_id,
-                "processing_status": StatementStatus.COMPLETED.value,
-                "_id": {"$ne": before_oid},
-            },
-            sort=[("uploaded_at", -1)],
-        )
-        if not doc:
-            return None
-        doc["_id"] = str(doc["_id"])
-        return Statement(**doc)
-
     async def list_for_user(
         self,
         user_id: str,

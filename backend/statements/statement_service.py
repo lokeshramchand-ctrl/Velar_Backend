@@ -7,7 +7,6 @@ from analytics.anomaly_detection import AnomalyDetector, anomaly_detector
 from analytics.statement_analytics import StatementAnalyticsEngine, statement_analytics_engine
 from behaviour.behavior_engine import BehaviorEngine, behavior_engine
 from database.mongo import db
-from insights.statement_insights import StatementInsightGenerator, statement_insight_generator
 from models.schemas import BehaviorPattern, TransactionType
 from repositories.job_repository import JobRepository, job_repo
 from repositories.statement_repository import StatementRepository, statement_repo
@@ -38,7 +37,6 @@ class StatementService:
         vectors: VectorStore,
         analytics: StatementAnalyticsEngine,
         anomalies: AnomalyDetector,
-        insights: StatementInsightGenerator,
     ) -> None:
         self._statements = statements
         self._transactions = transactions
@@ -48,7 +46,6 @@ class StatementService:
         self._vectors = vectors
         self._analytics = analytics
         self._anomalies = anomalies
-        self._insights = insights
 
     async def process_statement(self, statement_id: str, job_id: str, full_text: str) -> None:
         started = time.monotonic()
@@ -85,13 +82,9 @@ class StatementService:
 
             await self._jobs.update_progress(job_id, "computing_analytics", 85)
             analytics = await self._analytics.compute(statement.user_id, statement_id)
-            previous = await self._statements.get_previous_completed(statement.user_id, statement_id)
 
-            await self._jobs.update_progress(job_id, "generating_insights", 95)
-            insights = await self._insights.generate(
-                analytics, previous_analytics=previous.analytics if previous else None
-            )
-            insights += await self._anomalies.flag_statement(statement.user_id, statement_id)
+            await self._jobs.update_progress(job_id, "flagging_anomalies", 95)
+            insights = await self._anomalies.flag_statement(statement.user_id, statement_id)
 
             sent = round(sum(t.amount for t in transactions if t.transaction_type == TransactionType.DEBIT), 2)
             received = round(sum(t.amount for t in transactions if t.transaction_type == TransactionType.CREDIT), 2)
@@ -176,5 +169,4 @@ statement_service = StatementService(
     vector_store,
     statement_analytics_engine,
     anomaly_detector,
-    statement_insight_generator,
 )

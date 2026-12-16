@@ -2,15 +2,13 @@ import asyncio
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel
 
 from core.jwt_auth import require_scope
 from core.pagination import PaginationParams, total_pages
 from core.rate_limiter import limiter
 from core.security import validate_admin_key
-from models.schemas import JobStatus, StatementStatus, User, UserRole
+from models.schemas import JobStatus, StatementStatus, User
 from repositories.job_repository import job_repo
-from repositories.refresh_token_repository import refresh_token_repo
 from repositories.statement_repository import statement_repo
 from repositories.user_repository import user_repo
 
@@ -97,48 +95,6 @@ async def get_user(request: Request, user_id: str, admin: User = AdminUser):
         "created_at": user.created_at,
         "updated_at": user.updated_at,
     }
-
-
-@router.patch("/users/{user_id}/active")
-@limiter.limit("60/minute")
-async def set_user_active(request: Request, user_id: str, active: bool, admin: User = AdminUser):
-    if user_id == admin.id and not active:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot deactivate your own account")
-    user = await _require_user(user_id)
-    await user_repo.update_user(user.id, {"is_active": active})
-    logger.info("Admin %s set active=%s for user %s", admin.id, active, user_id)
-    return {"id": user.id, "email": user.email, "is_active": active}
-
-
-class UpdateRoleRequest(BaseModel):
-    role: UserRole
-
-
-@router.patch("/users/{user_id}/role")
-@limiter.limit("60/minute")
-async def set_user_role(request: Request, user_id: str, payload: UpdateRoleRequest, admin: User = AdminUser):
-    """How every admin after the first (scripts/create_admin.py) is created."""
-    if user_id == admin.id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot change your own role - have another admin do it.",
-        )
-    await _require_user(user_id)
-    updated = await user_repo.update_user(user_id, {"role": payload.role.value})
-    logger.info("Admin %s set role=%s for user %s", admin.id, payload.role.value, user_id)
-    return {"id": updated.id, "email": updated.email, "role": updated.role}
-
-
-@router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-@limiter.limit("10/minute")
-async def deactivate_user(request: Request, user_id: str, admin: User = AdminUser):
-    """Soft delete: the account is disabled and every session revoked, data is kept."""
-    if user_id == admin.id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot delete your own account")
-    await _require_user(user_id)
-    await refresh_token_repo.revoke_all_for_user(user_id)
-    await user_repo.update_user(user_id, {"is_active": False})
-    logger.info("Admin %s deactivated user %s", admin.id, user_id)
 
 
 @router.get("/jobs")

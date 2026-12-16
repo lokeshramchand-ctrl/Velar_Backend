@@ -11,7 +11,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/app_buttons.dart';
-import '../../../shared/widgets/user_avatar.dart';
+import '../../../shared/widgets/avatar_chip.dart';
 import '../../../shared/widgets/category_bar_row.dart';
 import '../../../shared/widgets/delta_chip.dart';
 import '../../../shared/widgets/empty_state.dart';
@@ -26,7 +26,6 @@ import '../../auth/presentation/auth_state.dart';
 import '../../statements/domain/job.dart';
 import '../../statements/domain/statement.dart';
 import '../../statements/presentation/period_providers.dart';
-import '../../signals/presentation/unusual_spend_alert.dart';
 import 'period_switcher_sheet.dart';
 
 class OverviewScreen extends ConsumerStatefulWidget {
@@ -108,10 +107,6 @@ class _Header extends ConsumerWidget {
       AuthAuthenticated(:final user) => user.initials,
       _ => '?',
     };
-    final avatarSeed = switch (authState) {
-      AuthAuthenticated(:final user) => user.id,
-      _ => null,
-    };
 
     return Padding(
       padding: EdgeInsets.fromLTRB(AppSpacing.gutter, MediaQuery.of(context).padding.top + 8, AppSpacing.gutter, 0),
@@ -139,8 +134,7 @@ class _Header extends ConsumerWidget {
                       behavior: HitTestBehavior.opaque,
                       onTap: () => context.push('/profile'),
                       child: Center(
-                        child: UserAvatar(
-                          seed: avatarSeed,
+                        child: AvatarChip(
                           initials: initials,
                           size: 40,
                           gradient: LinearGradient(colors: [AppColors.accent, AppColors.accentDim]),
@@ -397,7 +391,6 @@ class _CategoryBreakdown extends ConsumerWidget {
                 relativeWidthFraction: entry.totalAmount / maxAmount,
                 color: AppColors.forCategory(entry.category),
                 trendCaption: _trendCaption(entry.category, entry.totalAmount, previousCategories),
-                onTap: () => context.push('/category/${Uri.encodeComponent(entry.category)}'),
               ),
             if (!expanded && sorted.length > 4) ...[
               const SizedBox(height: 8),
@@ -431,9 +424,6 @@ class _ProcessingPlaceholder extends ConsumerWidget {
     if (jobId != null) {
       ref.listen(jobPollProvider(jobId), (previous, next) {
         final status = next.valueOrNull?.status;
-        if (status == JobStatus.completed && previous?.valueOrNull?.status != JobStatus.completed) {
-          alertUnusualSpendIfEnabled(ref, period.id);
-        }
         // A poll that ended in an error (deadline, repeated failures) re-reads the period instead of spinning forever.
         if (status == JobStatus.completed || status == JobStatus.failed || next.hasError) ref.invalidate(periodsProvider);
       });

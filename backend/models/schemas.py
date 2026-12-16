@@ -74,14 +74,6 @@ class UserPublic(BaseModel):
     created_at: datetime
 
 
-class UpdateUserRequest(BaseModel):
-    """Email is deliberately not editable here - changing it is a bigger
-    reverification flow (confirm the new address, re-check the uniqueness
-    index) than a simple profile PATCH, and isn't required by anything this
-    API needs to support yet."""
-    full_name: SingleLine(200) | None = None
-
-
 class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=128)
@@ -245,13 +237,6 @@ class DailyTrendItem(BaseModel):
     count: int
 
 
-class RecurringPaymentItem(BaseModel):
-    merchant: str
-    estimated_monthly_cost: float
-    periodicity_score: float
-    occurrences: int
-
-
 class StatementAnalytics(BaseModel):
     """Computed once by statements/statement_service.py during job processing
     and persisted onto the Statement document - GET /statements/{id}/analytics
@@ -266,7 +251,6 @@ class StatementAnalytics(BaseModel):
     category_breakdown: list[CategoryBreakdownItem] = Field(default_factory=list)
     top_merchants: list[MerchantSpendItem] = Field(default_factory=list)
     daily_trend: list[DailyTrendItem] = Field(default_factory=list)
-    recurring_payments: list[RecurringPaymentItem] = Field(default_factory=list)
     generated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 

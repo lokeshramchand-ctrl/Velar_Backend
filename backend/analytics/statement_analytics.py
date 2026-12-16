@@ -6,7 +6,6 @@ from models.schemas import (
     CategoryBreakdownItem,
     DailyTrendItem,
     MerchantSpendItem,
-    RecurringPaymentItem,
     StatementAnalytics,
     TransactionStatus,
     TransactionType,
@@ -29,7 +28,6 @@ class StatementAnalyticsEngine:
         category_breakdown = await self._category_breakdown(base_match)
         top_merchants = await self._top_merchants(base_match)
         daily_trend = await self._daily_trend(base_match)
-        recurring_payments = await self._recurring_payments(base_match)
         failed_count = await db.transactions.count_documents(
             {**base_match, "status": TransactionStatus.FAILED.value}
         )
@@ -44,7 +42,6 @@ class StatementAnalyticsEngine:
             category_breakdown=category_breakdown,
             top_merchants=top_merchants,
             daily_trend=daily_trend,
-            recurring_payments=recurring_payments,
         )
 
     async def _compute_totals(self, base_match: dict[str, Any]) -> dict[str, Any]:
@@ -118,44 +115,6 @@ class StatementAnalyticsEngine:
                 date=datetime.strptime(doc["_id"], "%Y-%m-%d").date(),
                 total_amount=doc["total_amount"],
                 count=doc["count"],
-            )
-            async for doc in db.transactions.aggregate(pipeline)
-        ]
-
-    async def _recurring_payments(
-        self, base_match: dict[str, Any], min_periodicity: float = 0.85, min_occurrences: int = 3
-    ) -> list[RecurringPaymentItem]:
-        """Same periodicity-score join analytics/subscriptions.py already
-        does, scoped to this statement's transactions. behavior_patterns
-        itself stays a global, cross-statement/cross-user merchant knowledge
-        base (see statements/statement_service.py) - only the transaction
-        side of this join is statement-scoped.
-
-        Because that score is global, it alone can't make a merchant recurring
-        *for this user*: the merchant must also repeat within this statement
-        (min_occurrences), or a single payment to a merchant that is regular
-        for someone else would be listed."""
-        pipeline = [
-            {"$match": {**base_match, "transaction_type": TransactionType.DEBIT.value}},
-            {"$group": {"_id": "$merchant", "last_amount": {"$last": "$amount"}, "occurrences": {"$sum": 1}}},
-            {"$match": {"occurrences": {"$gte": min_occurrences}}},
-            {
-                "$lookup": {
-                    "from": "behavior_patterns",
-                    "localField": "_id",
-                    "foreignField": "merchant_name",
-                    "as": "behavior",
-                }
-            },
-            {"$unwind": "$behavior"},
-            {"$match": {"behavior.periodicity_score": {"$gte": min_periodicity}}},
-        ]
-        return [
-            RecurringPaymentItem(
-                merchant=doc["_id"],
-                estimated_monthly_cost=doc["last_amount"],
-                periodicity_score=doc["behavior"]["periodicity_score"],
-                occurrences=doc["occurrences"],
             )
             async for doc in db.transactions.aggregate(pipeline)
         ]

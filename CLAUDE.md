@@ -40,7 +40,7 @@ The app fails at startup if a required setting is missing (`core/config.py`). `V
 | Upload to analytics pipeline | `statements/` (`StatementService`, `TransactionBuilder`, `Reconciler`, `GooglePayStatementParser`) |
 | Categorization rules | `engines/rule_engine.py`, `merchant_aliases.json` |
 | Merchant behaviour, features | `behaviour/`, `features/` |
-| Analytics, anomaly signals, insights | `analytics/`, `insights/` |
+| Analytics, anomaly signals | `analytics/` |
 | Ollama, Milvus, prompt safety, grounded explain | `ai/` (`OllamaClient`, `VectorStore`, `PromptGuard`, `Explainer`) |
 | Persistence | `database/mongo.py`, `repositories/` |
 | Auth, middleware, limits | `core/` |

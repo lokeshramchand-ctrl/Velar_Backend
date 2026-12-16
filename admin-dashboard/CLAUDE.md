@@ -19,8 +19,7 @@ npm run lint      # eslint
 Setup: backend must be running with `ADMIN_API_KEY` set; `cp .env.example .env.local` and fill in
 `BACKEND_URL`/`VELAR_API_KEY`/`VELAR_ADMIN_KEY` to match the backend's own `.env`, plus a fresh
 `SESSION_SECRET` (`openssl rand -hex 32`). Bootstrap the first admin from the **backend** directory
-with `(cd backend && python scripts/create_admin.py you@example.com)` - further admins are promoted from the
-dashboard's own Users page (`PATCH /admin/users/{id}/role`); there's deliberately no self-serve
+with `(cd backend && python scripts/create_admin.py you@example.com)` - the dashboard is read-only; there's deliberately no self-serve
 "become an admin" endpoint.
 
 No automated test suite exists in this app yet.

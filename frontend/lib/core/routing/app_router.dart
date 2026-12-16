@@ -7,14 +7,9 @@ import '../../features/auth/presentation/auth_state.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
-import '../../features/legal/presentation/privacy_policy_screen.dart';
-import '../../features/legal/presentation/terms_of_service_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
-import '../../features/overview/presentation/category_drilldown_screen.dart';
 import '../../features/overview/presentation/overview_screen.dart';
-import '../../features/profile/presentation/manage_periods_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
-import '../../features/signals/presentation/recurring_screen.dart';
 import '../../features/signals/presentation/signals_screen.dart';
 import '../../features/statements/domain/statement.dart';
 import '../../features/statements/presentation/period_providers.dart';
@@ -102,15 +97,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/upload/rejected',
         builder: (context, state) => RejectedScreen(message: state.extra as String?),
       ),
-      GoRoute(
-        path: '/category/:category',
-        builder: (context, state) => CategoryDrilldownScreen(category: Uri.decodeComponent(state.pathParameters['category']!)),
-      ),
-      GoRoute(path: '/recurring', builder: (context, state) => const RecurringScreen()),
       GoRoute(path: '/profile', builder: (context, state) => const ProfileScreen()),
-      GoRoute(path: '/profile/periods', builder: (context, state) => const ManagePeriodsScreen()),
-      GoRoute(path: '/profile/privacy', builder: (context, state) => const PrivacyPolicyScreen()),
-      GoRoute(path: '/profile/terms', builder: (context, state) => const TermsOfServiceScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) => AppShell(navigationShell: navigationShell),
         branches: [

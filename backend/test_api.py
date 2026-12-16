@@ -124,71 +124,6 @@ def test_health_check(client):
 
 
 
-def test_statement_insights_accept_wrapped_json_and_fall_back_to_computed():
-    """Ollama's format=json yields an object, so the requested array arrives
-    wrapped; and with nothing usable from the LLM, insights come from the
-    already-computed analytics rather than being empty."""
-    from insights.statement_insights import StatementInsightGenerator
-    from models.schemas import StatementAnalytics
-
-    wrapped = {"insights": [{"type": "x", "message": "m", "severity": "INFO"}]}
-    assert [i.type for i in StatementInsightGenerator._to_insight_items(wrapped)] == ["x"]
-
-    analytics = StatementAnalytics(
-        total_spend=1000.0,
-        total_income=400.0,
-        net=-600.0,
-        average_transaction_value=100.0,
-        transaction_count=10,
-        category_breakdown=[
-            {"category": "Income", "total_amount": 400.0, "count": 2},
-            {"category": "Food", "total_amount": 300.0, "count": 5},
-        ],
-        top_merchants=[{"merchant": "Zomato", "total_amount": 300.0, "count": 5}],
-    )
-    computed = StatementInsightGenerator._computed_insights(analytics)
-    types = [i.type for i in computed]
-    assert types == ["top_category", "top_merchant", "net_flow"]
-    assert "Food" in computed[0].message and "30%" in computed[0].message
-    assert computed[-1].severity.value == "WARNING"
-
-
-def test_recurring_change_insights_detect_price_change_and_new_subscription():
-    """Pure diff against a previous statement's recurring_payments - no
-    LLM, no Mongo, every figure read straight off the two StatementAnalytics
-    objects (see insights/statement_insights.py::_recurring_change_insights)."""
-    from insights.statement_insights import StatementInsightGenerator
-    from models.schemas import RecurringPaymentItem, StatementAnalytics
-
-    previous = StatementAnalytics(
-        recurring_payments=[
-            RecurringPaymentItem(merchant="Netflix", estimated_monthly_cost=199.0, periodicity_score=0.95, occurrences=3),
-            RecurringPaymentItem(merchant="Gym", estimated_monthly_cost=1000.0, periodicity_score=0.9, occurrences=3),
-        ],
-    )
-    current = StatementAnalytics(
-        recurring_payments=[
-            # +50%: a real price change, must surface as WARNING.
-            RecurringPaymentItem(merchant="Netflix", estimated_monthly_cost=299.0, periodicity_score=0.95, occurrences=3),
-            # Unchanged: below threshold, must not surface.
-            RecurringPaymentItem(merchant="Gym", estimated_monthly_cost=1000.0, periodicity_score=0.9, occurrences=3),
-            # Wasn't in the previous statement at all: a new subscription.
-            RecurringPaymentItem(merchant="Spotify", estimated_monthly_cost=119.0, periodicity_score=0.92, occurrences=3),
-        ],
-    )
-
-    insights = StatementInsightGenerator._recurring_change_insights(previous, current)
-    by_type = {i.type: i for i in insights}
-
-    assert set(by_type) == {"recurring_change", "new_recurring"}
-    assert "Netflix" in by_type["recurring_change"].message
-    assert "+50%" in by_type["recurring_change"].message
-    assert by_type["recurring_change"].severity.value == "WARNING"
-    assert "Spotify" in by_type["new_recurring"].message
-    assert by_type["new_recurring"].severity.value == "INFO"
-
-    assert StatementInsightGenerator._recurring_change_insights(None, current) == []
-
 # =====================================================================
 # PHASE 4: MEMORY ENGINE (STATE PROMOTION)
 # =====================================================================
@@ -731,17 +666,13 @@ def test_statement_delete_cascades(client, auth_user):
     assert txn_res.status_code == 404
     logger.info("Deleted statement and its sub-resources are correctly gone.")
 
-def test_users_me_and_patch(client, auth_user):
-    logger.info("Testing GET/PATCH /users/me.")
+def test_users_me(client, auth_user):
+    logger.info("Testing GET /users/me.")
     headers = _auth_headers_no_content_type(auth_user)
 
     get_res = client.get("/users/me", headers=headers)
     assert get_res.status_code == 200
     assert get_res.json()["email"] == auth_user["email"]
-
-    patch_res = client.patch("/users/me", json={"full_name": "Test User"}, headers={**headers, "Content-Type": "application/json"})
-    assert patch_res.status_code == 200
-    assert patch_res.json()["full_name"] == "Test User"
 
 # =====================================================================
 # APP UPDATER (routers/app_updates.py) - self-hosted OTA release server,
@@ -789,19 +720,6 @@ def _fresh_user(client, role=None):
             mongo_client.close()
     token, _ = create_access_token(user_id, scopes=["admin"] if role == "admin" else None)
     return {"user_id": user_id, "access_token": token}
-
-
-def test_admin_cannot_deactivate_or_delete_own_account(client, monkeypatch):
-    monkeypatch.setattr(settings, "ADMIN_API_KEY", "test-admin-key-for-admin-users")
-    admin = _fresh_user(client, role="admin")
-    headers = {**HEADERS, "Authorization": f"Bearer {admin['access_token']}", "X-Velar-Admin-Key": "test-admin-key-for-admin-users"}
-    assert client.patch(f"/admin/users/{admin['user_id']}/active?active=false", headers=headers).status_code == 400
-    assert client.delete(f"/admin/users/{admin['user_id']}", headers=headers).status_code == 400
-    # Reactivating yourself and acting on someone else still work.
-    assert client.patch(f"/admin/users/{admin['user_id']}/active?active=true", headers=headers).status_code == 200
-    other = _fresh_user(client)
-    assert client.patch(f"/admin/users/{other['user_id']}/active?active=false", headers=headers).status_code == 200
-
 
 def test_admin_users_list_is_paginated(client, monkeypatch):
     monkeypatch.setattr(settings, "ADMIN_API_KEY", "test-admin-key-for-admin-users")
