@@ -3,14 +3,10 @@ import hashlib
 import logging
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, HTTPException, Request, status
-from limits import parse as parse_limit
+from fastapi import APIRouter, HTTPException, status
 from pymongo.errors import DuplicateKeyError
 
-from core.config import settings
 from core.jwt_auth import create_access_token, generate_refresh_token
-from core.rate_limiter import limiter
-from core.request_context import get_client_ip, security_event
 from core.security import DUMMY_PASSWORD_HASH, hash_password, verify_password
 from models.schemas import (
     LoginRequest,
@@ -29,31 +25,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
-_LOGIN_FAILURE_LIMIT = parse_limit(settings.LOGIN_FAILURE_LIMIT)
-_LOGIN_FAILURE_LIMIT_ANY_IP = parse_limit(settings.LOGIN_FAILURE_LIMIT_ANY_IP)
-
-
 def _hash_refresh_token(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode()).hexdigest()
-
-
-def _login_failure_key(email: str) -> str:
-    return hashlib.sha256(email.encode()).hexdigest()
-
-
-def _login_failure_buckets(email: str, request: Request):
-    key = _login_failure_key(email)
-    return [
-        (_LOGIN_FAILURE_LIMIT, f"{key}:{get_client_ip(request)}"),
-        (_LOGIN_FAILURE_LIMIT_ANY_IP, key),
-    ]
-
-
-async def _login_budget_ok(buckets) -> bool:
-    for limit, key in buckets:
-        if not await asyncio.to_thread(limiter.limiter.test, limit, "login-failure", key):
-            return False
-    return True
 
 
 async def _hash(password: str) -> str:
@@ -75,10 +48,8 @@ async def _issue_token_pair(user_id: str, scopes: list[str]) -> TokenResponse:
 
 
 @router.post("/register", response_model=UserPublic, status_code=status.HTTP_201_CREATED)
-@limiter.limit("5/minute;20/day")
-async def register(request: Request, payload: RegisterRequest):
-    existing = await user_repo.get_by_email(payload.email)
-    if existing is not None:
+async def register(payload: RegisterRequest):
+    if await user_repo.get_by_email(payload.email) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email is already registered")
 
     hashed = await _hash(payload.password)
@@ -86,57 +57,30 @@ async def register(request: Request, payload: RegisterRequest):
         user = await user_repo.create_user(email=payload.email, hashed_password=hashed)
     except DuplicateKeyError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email is already registered") from e
-
-    security_event(request, "register", user_id=user.id)
     return user.to_public()
 
 
 @router.post("/login", response_model=TokenResponse)
-@limiter.limit("10/minute")
-async def login(request: Request, payload: LoginRequest):
-    failure_key = _login_failure_key(payload.email)
-    buckets = _login_failure_buckets(payload.email, request)
-    if not await _login_budget_ok(buckets):
-        security_event(request, "login_locked", logging.WARNING, account=failure_key[:16])
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many failed sign-in attempts. Try again later.",
-        )
-
+async def login(payload: LoginRequest):
     user = await user_repo.get_by_email(payload.email)
-
     password_ok = await asyncio.to_thread(
         verify_password, payload.password, user.hashed_password if user else DUMMY_PASSWORD_HASH
     )
-
     if user is None or not password_ok:
-        for limit, key in buckets:
-            await asyncio.to_thread(limiter.limiter.hit, limit, "login-failure", key)
-        security_event(request, "login_failed", logging.WARNING, account=failure_key[:16], known_user=user is not None)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
-
-    strict_limit, strict_key = buckets[0]
-    await asyncio.to_thread(limiter.limiter.clear, strict_limit, "login-failure", strict_key)
-
     if not user.is_active:
-        security_event(request, "login_disabled_account", logging.WARNING, user_id=user.id)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is disabled")
-
-    security_event(request, "login_success", user_id=user.id)
     return await _issue_token_pair(user.id, _scopes_for(user))
 
 
 @router.post("/refresh", response_model=TokenResponse)
-@limiter.limit("20/minute")
-async def refresh(request: Request, payload: RefreshRequest):
+async def refresh(payload: RefreshRequest):
     token_hash = _hash_refresh_token(payload.refresh_token)
     stored = await refresh_token_repo.get_by_hash(token_hash)
-
     if stored is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
 
     if stored.get("revoked_at") is not None:
-        security_event(request, "refresh_token_reuse", logging.CRITICAL, user_id=stored["user_id"])
         await refresh_token_repo.revoke_all_for_user(stored["user_id"])
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
 
@@ -152,11 +96,9 @@ async def refresh(request: Request, payload: RefreshRequest):
 
     if not await refresh_token_repo.revoke(token_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
-
     return await _issue_token_pair(user.id, _scopes_for(user))
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-@limiter.limit("20/minute")
-async def logout(request: Request, payload: LogoutRequest):
+async def logout(payload: LogoutRequest):
     await refresh_token_repo.revoke(_hash_refresh_token(payload.refresh_token))

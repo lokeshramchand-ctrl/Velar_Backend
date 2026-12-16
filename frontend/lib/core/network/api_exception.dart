@@ -14,11 +14,9 @@ final class ApiHttpException extends ApiException {
   const ApiHttpException({
     required int statusCode,
     required String detail,
-    this.requestId,
     this.validationErrors,
   }) : super(statusCode, detail);
 
-  final String? requestId;
   final List<ApiValidationError>? validationErrors;
 }
 
@@ -95,7 +93,6 @@ ApiException apiExceptionFromDioError(DioException error) {
     return ApiHttpException(
       statusCode: status,
       detail: envelope['detail']?.toString() ?? 'Something went wrong.',
-      requestId: envelope['request_id']?.toString(),
       validationErrors: rawErrors is List
           ? rawErrors.whereType<Map<String, dynamic>>().map(ApiValidationError.fromJson).toList()
           : null,

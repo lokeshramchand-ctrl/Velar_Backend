@@ -1,9 +1,8 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from ai.explainer import explainer
 from core.jwt_auth import get_current_user
-from core.rate_limiter import limiter
 
 router = APIRouter(prefix="/v1", tags=["Explainability"], dependencies=[Depends(get_current_user)])
 
@@ -14,6 +13,5 @@ class ExplainRequest(BaseModel):
 
 
 @router.post("/explain")
-@limiter.limit("20/minute;200/day")
-async def explain_transaction(request: Request, payload: ExplainRequest):
+async def explain_transaction(payload: ExplainRequest):
     return {"query": payload.transaction_text, "result": await explainer.explain(payload.transaction_text, payload.target_question)}

@@ -5,13 +5,12 @@ from datetime import datetime
 from pathlib import PurePosixPath
 from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile, status
 
 from core.config import settings
 from core.jwt_auth import get_current_user
 from core.pagination import PaginationParams, resolve_sort_order, total_pages
 from core.pdf_validation import PDFValidationError, validate_pdf_upload
-from core.rate_limiter import limiter
 from models.schemas import (
     Job,
     JobType,
@@ -90,9 +89,7 @@ def _inspect_statement_pdf(raw_bytes: bytes, password: str | None):
 
 
 @router.post("/upload", response_model=StatementUploadResponse, status_code=status.HTTP_202_ACCEPTED)
-@limiter.limit("10/minute;50/day")
 async def upload_statement(
-    request: Request,
     background_tasks: BackgroundTasks,
     file: UploadFile = File(..., description="A Google Pay 'Transaction statement' PDF"),
     password: str | None = Form(None, max_length=256, description="PDF password, if the statement is password-protected"),

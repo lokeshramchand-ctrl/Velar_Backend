@@ -43,7 +43,7 @@ docker compose up --build       # MongoDB, Milvus, Ollama and the API on :9850
 or without Docker: `pip install -r requirements.txt && uvicorn app:app --reload` (needs a MongoDB; Milvus and Ollama are optional). First admin: `python scripts/create_admin.py you@example.com`.
 
 ```bash
-ENFORCE_HTTPS=false ADMIN_API_KEY= MONGODB_DB_NAME=velar_test pytest test_api.py -v   # real MongoDB
+ADMIN_API_KEY= MONGODB_DB_NAME=velar_test pytest test_api.py -v   # real MongoDB
 ```
 
 Design decisions and trade-offs (why jobs run in-process rather than on a task queue, the three auth layers): [ARCHITECTURE.md](./ARCHITECTURE.md). Product scope: [PRD.md](./PRD.md). Mobile UI rules: [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md).

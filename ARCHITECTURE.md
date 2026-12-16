@@ -64,7 +64,6 @@ Next.js admin (BFF)       ─┘                                   │          
   - *Recovery:* on startup `fail_interrupted_jobs` marks every unfinished job and statement `FAILED`; the user re-uploads, which is idempotent.
   - *Task queue:* survives restarts and allows replicas, at the price of a broker, worker/beat processes and redelivery bugs (`claim_and_mark_running` exists so a job can never run twice).
   - *Upgrade trigger:* a second API replica, or jobs that must survive deploys. Swap `BackgroundTasks.add_task` in `routers/statements.py` for a queue; `StatementService` is unchanged.
-  - Rate-limit counters are in-memory for the same reason.
 - **Two keys, not one.** See §4.
 - **No CORS unless `CORS_ORIGINS` is set.** Closed by default.
 - **Blocking work stays off the event loop.** pdfplumber and pymilvus run via `asyncio.to_thread`.

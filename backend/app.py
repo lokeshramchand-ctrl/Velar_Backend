@@ -10,13 +10,6 @@ from ai.ollama import ollama
 from ai.vector_store import vector_store
 from core.config import settings
 from core.error_handlers import register_exception_handlers
-from core.middleware import (
-    BodySizeLimitMiddleware,
-    HTTPSEnforcementMiddleware,
-    RequestIDMiddleware,
-    SecurityHeadersMiddleware,
-)
-from core.rate_limiter import setup_rate_limiting
 from core.security import validate_api_key
 from database.mongo import db
 from routers import admin, auth, jobs, rag, statements, users
@@ -58,13 +51,7 @@ app = FastAPI(
 )
 
 register_exception_handlers(app)
-setup_rate_limiting(app)
 
-if settings.ENFORCE_HTTPS and settings.ENVIRONMENT != "development":
-    app.add_middleware(HTTPSEnforcementMiddleware, enabled_for_environment=settings.ENVIRONMENT)
-app.add_middleware(SecurityHeadersMiddleware)
-app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.MAX_REQUEST_BODY_BYTES)
-app.add_middleware(RequestIDMiddleware)
 if settings.CORS_ORIGINS:
     app.add_middleware(
         CORSMiddleware,

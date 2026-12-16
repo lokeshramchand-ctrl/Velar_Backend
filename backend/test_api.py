@@ -14,7 +14,6 @@ from pypdf import PdfWriter
 from app import app
 from core.config import settings
 from core.jwt_auth import create_access_token
-from core.rate_limiter import limiter
 from statements.statement_service import statement_service
 
 MOCK_STATEMENT_PATH = os.path.join(os.path.dirname(__file__), "mock", "gpay_statement_20260101_20260630.pdf")
@@ -43,11 +42,6 @@ def client():
     with TestClient(app) as c:
         yield c
     logger.info("TestClient teardown complete.")
-
-
-@pytest.fixture(autouse=True)
-def _fresh_rate_limits():
-    limiter.reset()
 
 
 def _register_and_token(client) -> dict:
@@ -82,58 +76,6 @@ def test_health_check(client):
     logger.info(f"Health status: {data['status'].upper()}")
 
 
-def test_auth_login_locks_per_email_after_repeated_failures(client):
-    limiter.reset()
-    try:
-        email = f"lockout_{uuid.uuid4().hex[:10]}@example.com"
-        assert client.post(
-            "/auth/register", json={"email": email, "password": "StrongPassword123!"}, headers=HEADERS
-        ).status_code == 201
-        for _ in range(5):
-            res = client.post("/auth/login", json={"email": email, "password": "WrongPassword!"}, headers=HEADERS)
-            assert res.status_code == 401
-        locked = client.post("/auth/login", json={"email": email, "password": "StrongPassword123!"}, headers=HEADERS)
-        assert locked.status_code == 429
-    finally:
-        limiter.reset()
-
-
-def test_security_log_records_failures_and_flags_repeat_offenders(client, caplog, monkeypatch):
-    from limits import parse as parse_limit
-
-    import core.request_context as request_context
-
-    limiter.reset()
-    monkeypatch.setattr(request_context, "_SUSPICIOUS_IP_LIMIT", parse_limit("3/minute"))
-    caplog.set_level(logging.INFO, logger="velar.security")
-    try:
-        email = f"ghost_{uuid.uuid4().hex[:10]}@example.com"
-        client.post("/auth/login", json={"email": email, "password": "WrongPassword!"}, headers=HEADERS)
-        for _ in range(4):
-            client.get("/users/me", headers={**HEADERS, "Authorization": "Bearer not.a.jwt"})
-    finally:
-        limiter.reset()
-
-    lines = [r.getMessage() for r in caplog.records if r.name == "velar.security"]
-    assert any("security_event=login_failed" in line and "known_user=False" in line for line in lines)
-    assert email not in "\n".join(lines)
-    assert sum("security_event=denied" in line for line in lines) == 5
-    assert sum("security_event=suspicious_ip" in line for line in lines) == 1
-
-
-def test_default_rate_limit_applies_per_account(client):
-    limiter.reset()
-    try:
-        greedy, polite = _register_and_token(client), _register_and_token(client)
-        budget = int(settings.RATE_LIMIT_API_CALLS.split("/")[0])
-        statuses = [client.get("/users/me", headers=greedy).status_code for _ in range(budget + 1)]
-        assert statuses[:budget] == [200] * budget
-        assert statuses[budget] == 429
-        assert client.get("/users/me", headers=polite).status_code == 200
-    finally:
-        limiter.reset()
-
-
 def test_statement_transactions_reject_bad_dates(client, auth_headers):
     res = client.get(f"/statements/{ObjectId()}/transactions?start_date=yesterday", headers=auth_headers)
     assert res.status_code == 422
@@ -146,20 +88,6 @@ def test_upload_filename_is_reduced_to_a_safe_basename():
     assert _safe_filename("C:\\Users\\me\\stmt\x00\n.pdf") == "stmt.pdf"
     assert _safe_filename("/") == "statement.pdf"
     assert len(_safe_filename("a" * 1000 + ".pdf")) == 255
-
-
-def test_https_enforcement_ignores_a_forged_forwarded_proto():
-    from fastapi import FastAPI
-
-    from core.middleware import HTTPSEnforcementMiddleware
-
-    mini = FastAPI()
-    mini.add_api_route("/x", lambda: {"ok": True})
-    mini.add_middleware(HTTPSEnforcementMiddleware)
-    with TestClient(mini, base_url="http://api.example.com") as c:
-        assert c.get("/x", headers={"X-Forwarded-Proto": "https"}).status_code == 400
-    with TestClient(mini, base_url="https://api.example.com") as c:
-        assert c.get("/x").status_code == 200
 
 
 def test_auth_login_nonexistent_email(client):

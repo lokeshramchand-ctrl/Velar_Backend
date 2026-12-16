@@ -9,7 +9,6 @@ fastapi==0.140.13
 uvicorn[standard]==0.34.0
 pydantic==2.10.4
 pydantic-settings==2.7.1
-slowapi==0.1.9
 httpx==0.28.1
 # Needed at import time by any Form()/UploadFile() route (POST /statements/upload).
 python-multipart==0.0.32

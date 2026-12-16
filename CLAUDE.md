@@ -21,7 +21,7 @@ pip install -r requirements.txt
 cp .env.example .env                                   # then fill in the keys
 uvicorn app:app --reload --port 8000                   # needs MongoDB; Milvus/Ollama are optional
 docker compose up --build                              # whole stack
-ENFORCE_HTTPS=false ADMIN_API_KEY= MONGODB_DB_NAME=velar_test pytest test_api.py -v   # real MongoDB, nothing mocked
+ADMIN_API_KEY= MONGODB_DB_NAME=velar_test pytest test_api.py -v   # real MongoDB, nothing mocked
 ruff check .
 
 # Admin dashboard (admin-dashboard/): npm install && npm run dev | build | lint
@@ -43,7 +43,7 @@ The app fails at startup if a required setting is missing (`core/config.py`). `V
 | Analytics, anomaly signals | `analytics/` |
 | Ollama, Milvus, prompt safety, grounded explain | `ai/` (`OllamaClient`, `VectorStore`, `PromptGuard`, `Explainer`) |
 | Persistence | `database/mongo.py`, `repositories/` |
-| Auth, middleware, limits | `core/` |
+| Auth, config, errors | `core/` |
 
 Services are classes that take their collaborators in `__init__`, with one module-level instance at the bottom of the file (`statement_service = StatementService(...)`), so tests can swap the network edges.
 

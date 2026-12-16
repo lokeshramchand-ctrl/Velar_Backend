@@ -1,11 +1,10 @@
 import asyncio
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from core.jwt_auth import require_scope
 from core.pagination import PaginationParams, total_pages
-from core.rate_limiter import limiter
 from core.security import validate_admin_key
 from models.schemas import JobStatus, StatementStatus, User
 from repositories.job_repository import job_repo
@@ -42,8 +41,7 @@ async def admin_health():
 
 
 @router.get("/overview")
-@limiter.limit("60/minute")
-async def get_overview(request: Request, admin: User = AdminUser):
+async def get_overview(admin: User = AdminUser):
     total, active, admins, jobs_by_status, statements_by_status = await asyncio.gather(
         user_repo.count_all(),
         user_repo.count_active(),
@@ -59,8 +57,7 @@ async def get_overview(request: Request, admin: User = AdminUser):
 
 
 @router.get("/users")
-@limiter.limit("30/minute")
-async def list_users(request: Request, pagination: PaginationParams = Depends(), admin: User = AdminUser):
+async def list_users(pagination: PaginationParams = Depends(), admin: User = AdminUser):
     users, total = await user_repo.list_page(pagination.page, pagination.page_size)
     items = [
         {
@@ -77,8 +74,7 @@ async def list_users(request: Request, pagination: PaginationParams = Depends(),
 
 
 @router.get("/users/{user_id}")
-@limiter.limit("30/minute")
-async def get_user(request: Request, user_id: str, admin: User = AdminUser):
+async def get_user(user_id: str, admin: User = AdminUser):
     user = await _require_user(user_id)
     return {
         "id": user.id,
@@ -92,9 +88,7 @@ async def get_user(request: Request, user_id: str, admin: User = AdminUser):
 
 
 @router.get("/jobs")
-@limiter.limit("60/minute")
 async def list_jobs(
-    request: Request,
     pagination: PaginationParams = Depends(),
     job_status: JobStatus | None = Query(None, alias="status"),
     admin: User = AdminUser,
@@ -121,9 +115,7 @@ async def list_jobs(
 
 
 @router.get("/statements")
-@limiter.limit("60/minute")
 async def list_statements(
-    request: Request,
     pagination: PaginationParams = Depends(),
     processing_status: StatementStatus | None = Query(None),
     user_id: str | None = Query(None, description="Filter to one user's statements"),

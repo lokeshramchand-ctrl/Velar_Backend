@@ -26,17 +26,11 @@ class Settings(BaseSettings):
 
     ENVIRONMENT: str = "production"
     LOG_LEVEL: str = "INFO"
-    ENFORCE_HTTPS: bool = True
     CORS_ORIGINS: str = ""
 
-    MAX_REQUEST_BODY_BYTES: int = 20_000_000
     MAX_STATEMENT_PDF_BYTES: int = 10_000_000
     MIN_PASSWORD_LENGTH: int = 8
     MAX_PASSWORD_LENGTH: int = 128
-    RATE_LIMIT_API_CALLS: str = "100/minute"
-    LOGIN_FAILURE_LIMIT: str = "5/15minutes"
-    LOGIN_FAILURE_LIMIT_ANY_IP: str = "50/15minutes"
-    SUSPICIOUS_IP_DENIAL_LIMIT: str = "30/5minutes"
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
